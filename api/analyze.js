@@ -83,7 +83,9 @@ module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
   if (req.method !== "POST") { res.setHeader("Allow", "POST"); return send(res, 405, { error: "Use POST for conversation analysis." }); }
-  const rateLimited = await limited(req);\n  if (rateLimited === null) return send(res, 503, { error: "AI analysis is temporarily unavailable because its shared abuse-protection service is not configured or reachable. Please try again later." });\n  if (rateLimited) return send(res, 429, { error: "Too many requests. Please wait a few minutes and try again." });
+  const rateLimited = await limited(req);
+  if (rateLimited === null) return send(res, 503, { error: "AI analysis is temporarily unavailable because its shared abuse-protection service is not configured or reachable. Please try again later." });
+  if (rateLimited) return send(res, 429, { error: "Too many requests. Please wait a few minutes and try again." });
   const list = providers();
   if (!list.length) return send(res, 503, { error: "AI mode needs at least one server-side provider key: GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, or OPENAI_API_KEY." });
 
