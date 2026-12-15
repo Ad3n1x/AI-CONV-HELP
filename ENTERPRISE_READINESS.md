@@ -11,7 +11,7 @@ This is a staged engineering target, not a certification or a claim that the pro
 ## P0 — Security, privacy and reliability
 - [ ] Replace per-instance in-memory throttling with a shared durable rate limiter at the edge/platform or a managed store.
 - [ ] Enforce request-body size limits before JSON parsing at the platform boundary.
-- [ ] Add provider spend caps, quotas, circuit breakers and alerting; never silently route to a provider not disclosed to the user.
+- [ ] Add provider-level spend caps, quotas, circuit breakers and alerting; the global request ceiling limits request volume but does not equal a monetary spend cap. Never silently route to a provider not disclosed to the user.
 - [ ] Review proxy/IP trust, request IDs and metadata-only observability; never log conversation text, context, OCR output, prompts or provider response bodies.
 - [ ] Document retention, processing region, subprocessors and deletion terms for every enabled provider.
 - [ ] Add a clear provider list and fallback order to the consent UI or provide a single-provider mode.
