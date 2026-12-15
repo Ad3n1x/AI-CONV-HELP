@@ -2,13 +2,45 @@ const REL = new Set(["friend","dating","partner","work","family","other"]);
 const GOALS = new Set(["continue","clarify","support","boundary","apologize","direct","end"]);
 const TONES = new Set(["natural","warm","playful","confident","brief","formal"]);
 const windows = new Map();
+const { createHash } = require("node:crypto");
 
 function send(res, status, payload) { return res.status(status).json(payload); }
-function limited(req) {
-  const ip = typeof req.headers["x-forwarded-for"] === "string" ? req.headers["x-forwarded-for"].split(",")[0].trim() : "unknown";
-  const now = Date.now(), old = windows.get(ip);
-  if (!old || now - old.start > 600000) { windows.set(ip, { start: now, count: 1 }); return false; }
-  old.count += 1; return old.count > 12;
+async function limited(req) {
+  // On Vercel, x-real-ip is set by the platform. Do not trust caller-controlled
+  // x-forwarded-for for an abuse-control identity.
+  const ip = typeof req.headers["x-real-ip"] === "string" ? req.headers["x-real-ip"].trim() : "unknown";
+  const key = createHash("sha256").update(ip || "unknown").digest("hex");
+  const redisUrl = (process.env.UPSTASH_REDIS_REST_URL || "").replace(/\/$/, "");
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+
+  if (redisUrl && redisToken) {
+    try {
+      const headers = { Authorization: "Bearer " + redisToken };
+      const response = await fetch(redisUrl + "/incr/cuewise:rate:" + key, {
+        headers, signal: AbortSignal.timeout(3000)
+      });
+      if (!response.ok) return null;
+      const data = await response.json();
+      const count = Number(data.result);
+      if (!Number.isInteger(count) || count < 1) return null;
+      if (count === 1) {
+        const expiry = await fetch(redisUrl + "/expire/cuewise:rate:" + key + "/600", {
+          headers, signal: AbortSignal.timeout(3000)
+        });
+        if (!expiry.ok) return null;
+      }
+      return count > 12;
+    } catch {
+      return null;
+    }
+  }
+
+  // In-memory limiting is development-only; serverless instances do not share it.
+  if (process.env.NODE_ENV === "production") return null;
+  const now = Date.now(), old = windows.get(key);
+  if (!old || now - old.start > 600000) { windows.set(key, { start: now, count: 1 }); return false; }
+  old.count += 1;
+  return old.count > 12;
 }
 function providers() {
   const all = {
@@ -51,7 +83,7 @@ module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
   if (req.method !== "POST") { res.setHeader("Allow", "POST"); return send(res, 405, { error: "Use POST for conversation analysis." }); }
-  if (limited(req)) return send(res, 429, { error: "Too many requests. Please wait a few minutes and try again." });
+  const rateLimited = await limited(req);\n  if (rateLimited === null) return send(res, 503, { error: "AI analysis is temporarily unavailable because its shared abuse-protection service is not configured or reachable. Please try again later." });\n  if (rateLimited) return send(res, 429, { error: "Too many requests. Please wait a few minutes and try again." });
   const list = providers();
   if (!list.length) return send(res, 503, { error: "AI mode needs at least one server-side provider key: GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, or OPENAI_API_KEY." });
 
