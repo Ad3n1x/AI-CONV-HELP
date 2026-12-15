@@ -15,18 +15,21 @@ async function limited(req) {
 
   if (redisUrl && redisToken) {
     try {
-      const script = "local count = redis.call('INCR', KEYS[1]); if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]); end; return count";
+      const day = new Date().toISOString().slice(0, 10);
+      const dailyLimit = Number(process.env.AI_DAILY_REQUEST_LIMIT || 1000);
+      if (!Number.isSafeInteger(dailyLimit) || dailyLimit < 1) return null;
+      const script = "local client = redis.call('INCR', KEYS[1]); if client == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]); end; local global = redis.call('INCR', KEYS[2]); if global == 1 then redis.call('EXPIRE', KEYS[2], ARGV[2]); end; return {client, global}";
       const response = await fetch(redisUrl, {
         method: "POST",
         headers: { Authorization: "Bearer " + redisToken, "Content-Type": "application/json" },
-        body: JSON.stringify(["EVAL", script, "1", "cuewise:rate:" + key, "600"]),
+        body: JSON.stringify(["EVAL", script, "2", "cuewise:rate:" + key, "cuewise:daily:" + day, "600", "172800"]),
         signal: AbortSignal.timeout(3000)
       });
       if (!response.ok) return null;
       const data = await response.json();
-      const count = Number(data.result);
-      if (!Number.isInteger(count) || count < 1) return null;
-      return count > 12;
+      const counts = Array.isArray(data.result) ? data.result.map(Number) : [];
+      if (counts.length !== 2 || counts.some(count => !Number.isSafeInteger(count) || count < 1)) return null;
+      return counts[0] > 12 || counts[1] > dailyLimit;
     } catch {
       return null;
     }
