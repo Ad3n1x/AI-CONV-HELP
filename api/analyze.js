@@ -18,7 +18,7 @@ async function limited(req) {
       const day = new Date().toISOString().slice(0, 10);
       const dailyLimit = Number(process.env.AI_DAILY_REQUEST_LIMIT || 1000);
       if (!Number.isSafeInteger(dailyLimit) || dailyLimit < 1) return null;
-      const script = "local client = redis.call('INCR', KEYS[1]); if client == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]); end; local global = redis.call('INCR', KEYS[2]); if global == 1 then redis.call('EXPIRE', KEYS[2], ARGV[2]); end; return {client, global}";
+      const script = "local client = redis.call('INCR', KEYS[1]); if client == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]); end; if client > 12 then return {client, tonumber(redis.call('GET', KEYS[2]) or '0')}; end; local global = redis.call('INCR', KEYS[2]); if global == 1 then redis.call('EXPIRE', KEYS[2], ARGV[2]); end; return {client, global}";
       const response = await fetch(redisUrl, {
         method: "POST",
         headers: { Authorization: "Bearer " + redisToken, "Content-Type": "application/json" },
@@ -28,7 +28,7 @@ async function limited(req) {
       if (!response.ok) return null;
       const data = await response.json();
       const counts = Array.isArray(data.result) ? data.result.map(Number) : [];
-      if (counts.length !== 2 || counts.some(count => !Number.isSafeInteger(count) || count < 1)) return null;
+      if (counts.length !== 2 || (!Number.isSafeInteger(counts[0]) || counts[0] < 1 || !Number.isSafeInteger(counts[1]) || counts[1] < 0)) return null;
       return counts[0] > 12 || counts[1] > dailyLimit;
     } catch {
       return null;
