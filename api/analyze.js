@@ -15,20 +15,17 @@ async function limited(req) {
 
   if (redisUrl && redisToken) {
     try {
-      const headers = { Authorization: "Bearer " + redisToken };
-      const response = await fetch(redisUrl + "/incr/cuewise:rate:" + key, {
-        headers, signal: AbortSignal.timeout(3000)
+      const script = "local count = redis.call('INCR', KEYS[1]); if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]); end; return count";
+      const response = await fetch(redisUrl, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + redisToken, "Content-Type": "application/json" },
+        body: JSON.stringify(["EVAL", script, "1", "cuewise:rate:" + key, "600"]),
+        signal: AbortSignal.timeout(3000)
       });
       if (!response.ok) return null;
       const data = await response.json();
       const count = Number(data.result);
       if (!Number.isInteger(count) || count < 1) return null;
-      if (count === 1) {
-        const expiry = await fetch(redisUrl + "/expire/cuewise:rate:" + key + "/600", {
-          headers, signal: AbortSignal.timeout(3000)
-        });
-        if (!expiry.ok) return null;
-      }
       return count > 12;
     } catch {
       return null;
