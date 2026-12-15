@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - vision/cuewise-alignment-2026-11
+      - enterprise-hardening-2026-12
   pull_request:
     branches:
       - main
@@ -12,9 +13,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: cuewise-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
