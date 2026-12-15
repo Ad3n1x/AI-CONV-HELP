@@ -225,7 +225,7 @@ test("uses one atomic Upstash operation and keys the client by the trusted platf
     assert.equal(url, "https://redis.example");
     command = JSON.parse(init.body);
     assert.equal(init.method, "POST");
-    return { ok: true, json: async () => ({ result: 1 }) };
+    return { ok: true, json: async () => ({ result: [1, 1] }) };
   };
   const res = responseRecorder();
   try {
@@ -245,9 +245,40 @@ test("uses one atomic Upstash operation and keys the client by the trusted platf
     global.fetch = originalFetch;
   }
   assert.equal(command[0], "EVAL");
-  assert.equal(command[2], "1");
+  assert.equal(command[2], "2");
   assert.match(command[3], /^cuewise:rate:[a-f0-9]{64}$/);
-  assert.equal(command[4], "600");
+  assert.match(command[4], /^cuewise:daily:\\d{4}-\\d{2}-\\d{2}$/);
+  assert.equal(command[5], "600");
+  assert.equal(command[6], "172800");
   assert.equal(res.statusCode, 503);
   assert.match(res.body.error, /server-side provider key/i);
+});
+
+test("enforces the shared daily AI request ceiling", async () => {
+  const originalFetch = global.fetch;
+  global.fetch = async (_url, init) => {
+    const command = JSON.parse(init.body);
+    assert.equal(command[0], "EVAL");
+    return { ok: true, json: async () => ({ result: [1, 1001] }) };
+  };
+  const res = responseRecorder();
+  try {
+    await withEnv({
+      NODE_ENV: "production",
+      UPSTASH_REDIS_REST_URL: "https://redis.example",
+      UPSTASH_REDIS_REST_TOKEN: "test-token",
+      AI_DAILY_REQUEST_LIMIT: "1000",
+      AI_PROVIDERS: null,
+      GEMINI_API_KEY: null,
+      GROQ_API_KEY: null,
+      OPENAI_API_KEY: null,
+      OPENROUTER_API_KEY: null
+    }, async () => {
+      await handler(request({ body: { text: "test" }, ip: "daily-ceiling-test" }), res);
+    });
+  } finally {
+    global.fetch = originalFetch;
+  }
+  assert.equal(res.statusCode, 429);
+  assert.match(res.body.error, /Too many requests/);
 });
