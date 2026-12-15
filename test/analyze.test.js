@@ -14,7 +14,7 @@ function responseRecorder() {
 }
 
 function request({ method = "POST", body = {}, ip = "127.0.0.1" } = {}) {
-  return { method, headers: { "x-forwarded-for": ip }, body };
+  return { method, headers: { "x-real-ip": ip, "x-forwarded-for": "spoofed, " + ip }, body };
 }
 
 function withEnv(values, callback) {
@@ -174,4 +174,45 @@ test("rejects AI cues that cite wording absent from the supplied conversation", 
     global.fetch = originalFetch;
   }
   assert.equal(res.statusCode, 502);
+});
+
+
+test("uses a shared-window limit and blocks the thirteenth request from one client", async () => {
+  const client = "rate-limit-test-" + Date.now();
+  await withEnv({
+    NODE_ENV: "test",
+    UPSTASH_REDIS_REST_URL: null,
+    UPSTASH_REDIS_REST_TOKEN: null,
+    AI_PROVIDERS: null,
+    GEMINI_API_KEY: null,
+    GROQ_API_KEY: null,
+    OPENAI_API_KEY: null,
+    OPENROUTER_API_KEY: null
+  }, async () => {
+    let last;
+    for (let i = 0; i < 13; i += 1) {
+      const res = responseRecorder();
+      await handler(request({ body: { text: "test" }, ip: client }), res);
+      last = res;
+    }
+    assert.equal(last.statusCode, 429);
+  });
+});
+
+test("fails closed in production when the shared rate limiter is not configured", async () => {
+  const res = responseRecorder();
+  await withEnv({
+    NODE_ENV: "production",
+    UPSTASH_REDIS_REST_URL: null,
+    UPSTASH_REDIS_REST_TOKEN: null,
+    AI_PROVIDERS: null,
+    GEMINI_API_KEY: null,
+    GROQ_API_KEY: null,
+    OPENAI_API_KEY: null,
+    OPENROUTER_API_KEY: null
+  }, async () => {
+    await handler(request({ body: { text: "test" }, ip: "production-limiter-test" }), res);
+  });
+  assert.equal(res.statusCode, 503);
+  assert.match(res.body.error, /shared abuse-protection/i);
 });
