@@ -245,6 +245,7 @@ test("uses one atomic Upstash operation and keys the client by the trusted platf
     global.fetch = originalFetch;
   }
   assert.equal(command[0], "EVAL");
+  assert.match(command[1], /if client > 12 then return/);
   assert.equal(command[2], "2");
   assert.match(command[3], /^cuewise:rate:[a-f0-9]{64}$/);
   assert.match(command[4], /^cuewise:daily:\d{4}-\d{2}-\d{2}$/);
