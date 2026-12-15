@@ -247,7 +247,7 @@ test("uses one atomic Upstash operation and keys the client by the trusted platf
   assert.equal(command[0], "EVAL");
   assert.equal(command[2], "2");
   assert.match(command[3], /^cuewise:rate:[a-f0-9]{64}$/);
-  assert.match(command[4], /^cuewise:daily:\\d{4}-\\d{2}-\\d{2}$/);
+  assert.match(command[4], /^cuewise:daily:\d{4}-\d{2}-\d{2}$/);
   assert.equal(command[5], "600");
   assert.equal(command[6], "172800");
   assert.equal(res.statusCode, 503);
