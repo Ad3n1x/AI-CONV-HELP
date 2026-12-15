@@ -216,3 +216,38 @@ test("fails closed in production when the shared rate limiter is not configured"
   assert.equal(res.statusCode, 503);
   assert.match(res.body.error, /shared abuse-protection/i);
 });
+
+
+test("uses one atomic Upstash operation and keys the client by the trusted platform IP", async () => {
+  const originalFetch = global.fetch;
+  let command;
+  global.fetch = async (url, init) => {
+    assert.equal(url, "https://redis.example");
+    command = JSON.parse(init.body);
+    assert.equal(init.method, "POST");
+    return { ok: true, json: async () => ({ result: 1 }) };
+  };
+  const res = responseRecorder();
+  try {
+    await withEnv({
+      NODE_ENV: "production",
+      UPSTASH_REDIS_REST_URL: "https://redis.example/",
+      UPSTASH_REDIS_REST_TOKEN: "test-token",
+      AI_PROVIDERS: null,
+      GEMINI_API_KEY: null,
+      GROQ_API_KEY: null,
+      OPENAI_API_KEY: null,
+      OPENROUTER_API_KEY: null
+    }, async () => {
+      await handler(request({ body: { text: "test" }, ip: "trusted-client" }), res);
+    });
+  } finally {
+    global.fetch = originalFetch;
+  }
+  assert.equal(command[0], "EVAL");
+  assert.equal(command[2], "1");
+  assert.match(command[3], /^cuewise:rate:[a-f0-9]{64}$/);
+  assert.equal(command[4], "600");
+  assert.equal(res.statusCode, 503);
+  assert.match(res.body.error, /server-side provider key/i);
+});
