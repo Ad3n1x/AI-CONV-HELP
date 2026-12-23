@@ -4,10 +4,10 @@
 
 - [x] Responsive conversation-coaching interface.
 - [x] Paste conversation text and upload PNG/JPG/WEBP screenshots.
-- [x] Browser-side screenshot OCR with Tesseract.js.
+- [x] Browser-side screenshot OCR with Tesseract.js, on pictures cleaned by `screenshot.js`.
 - [x] On-device emotion reading with quoted evidence, available without an API key.
 - [x] Speaker separation, negation, sarcasm and unclear-reply handling.
-- [x] Screenshot reading for light and dark chats, with speakers taken from bubble position.
+- [x] Screenshot reading for WhatsApp, Instagram, Messenger, Telegram, Snapchat, iMessage and similar layouts, light and dark, with speakers from bubble position and colour (scores in README).
 - [x] AI claims checked against the text; on-device result shown when AI fails.
 - [x] Optional server-side AI analysis with explicit consent.
 - [x] Free models by default (Groq, Gemini, OpenRouter), with fall-through when a daily limit is used up.
@@ -39,7 +39,7 @@
 - Text alone cannot reliably reveal hidden feelings, attraction, honesty, personality or intent.
 - On-device reading is right about 8 times in 10 for "strong" labels and half the time for "possible" ones on Reddit text, and less often on dialogue (see README).
 - It may miss sarcasm, slang, cultural context, other languages and indirect safety wording.
-- OCR quality depends on screenshot clarity and language.
+- Screenshot reading knows English letters only and is weaker on busy wallpapers, memes and tiny or heavily compressed pictures (see README). Many emoji are left as `[emoji]`.
 - AI output may be wrong and must remain editable and reviewable.
 - The application does not store conversation content in its own database, but remote AI mode sends the submitted excerpt/context to the configured provider.
 - Per-instance in-memory throttling is not sufficient abuse prevention for a high-traffic service.

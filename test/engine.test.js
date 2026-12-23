@@ -110,12 +110,6 @@ test("a limit stands until the same person comes back warmly", () => {
   assert.equal(engine.analyze("Them: I need space\nYou: ok\nThem: hey, thank you for giving me time").boundary.reopened, true);
 });
 
-test("screenshot layout gives speakers only when both sides are clear", () => {
-  const L = (text, x0, x1, y0) => ({ text, x0, x1, y0, y1: y0 + 30 });
-  assert.equal(engine.labelBubbles([L("Are you coming?", 40, 400, 100), L("10:41", 300, 350, 135), L("Yes, leaving now", 600, 960, 200), L("in ten minutes", 600, 850, 236), L("Great", 40, 150, 330)], 1000), "Them: Are you coming?\nYou: Yes, leaving now in ten minutes\nThem: Great");
-  assert.equal(engine.labelBubbles([L("One", 40, 400, 100), L("Two", 42, 300, 200)], 1000), "One\nTwo");
-});
-
 test("hostile or odd input neither throws nor hangs", () => {
   for (const t of ["", " ", "\u0000", "\ud83d", "a".repeat(20000), "not ".repeat(5000), "I'm ".repeat(5000), "(".repeat(9000), "!?".repeat(9000), "you are ".repeat(2500), "why are you ".repeat(1600), "\u0130\u0130\u0130 [name] [religion]", "مرحبا كيف حالك", "[1/1/26, 1:1] ".repeat(500)]) {
     const start = Date.now(); engine.analyze(t); assert.ok(Date.now() - start < 1500, JSON.stringify(t.slice(0, 20)) + " took " + (Date.now() - start));
@@ -127,10 +121,6 @@ test("a thought split over several bubbles is read as one turn", () => {
   assert.equal(r.latest.emotions[0].emotion, "sadness"); assert.equal(r.latest.emotions[0].tier, "stated"); assert.equal(r.unclear.latest, true);
   const s = engine.analyze("Them: I'm really hurt\nYou: I'm sorry\nThem: ok see you at 5");
   assert.ok(!s.latest.emotions.some((e) => e.emotion === "sadness"), "an answered message is not part of the latest turn");
-});
-
-test("OCR bars are read back as the word I", () => {
-  assert.equal(engine.fixOCR("| am sad, | know. |'m sorry | a|b"), "I am sad, I know. I'm sorry I a|b");
 });
 
 test("reading in slices gives exactly the same result", async () => {

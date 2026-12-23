@@ -77,40 +77,62 @@
   form.addEventListener("dragleave", (e) => { if (!form.contains(e.relatedTarget)) form.classList.remove("drop"); });
   form.addEventListener("drop", (e) => { form.classList.remove("drop"); if (e.dataTransfer.files.length) { e.preventDefault(); readScreenshots([...e.dataTransfer.files]); } });
 
-  /* Dark-mode chats lose whole bubbles in OCR, so they are turned into dark text on light first. */
-  async function prepareImage(file) {
-    const img = await new Promise((resolve) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => resolve(null); i.src = URL.createObjectURL(file); });
-    if (!img) throw new Error("This image could not be opened. Try a PNG or JPG screenshot.");
-    const scale = Math.min(img.naturalWidth < 700 ? 2 : 1, 4096 / Math.max(img.naturalWidth, img.naturalHeight) || 1);
-    const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d", { willReadFrequently: true });
-    canvas.width = Math.round(img.naturalWidth * Math.max(scale, 0.5)); canvas.height = Math.round(img.naturalHeight * Math.max(scale, 0.5));
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height); URL.revokeObjectURL(img.src);
-    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height), d = pixels.data;
-    let sum = 0;
-    for (let i = 0; i < d.length; i += 4) { const v = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; d[i] = d[i + 1] = d[i + 2] = v; sum += v; }
-    if (sum / (d.length / 4) < 110) {
-      // Coloured bubbles are mid-dark: after inverting, lift everything that is not text to white.
-      for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = Math.max(0, Math.min(255, (255 - d[i]) * 1.8 - 60));
-      ctx.putImageData(pixels, 0, 0);
-      return { source: canvas, width: canvas.width };
-    }
-    return { source: scale === 1 ? file : canvas, width: canvas.width };
+  /* screenshot.js (a worker) finds the bubbles and emoji, Tesseract (another worker) reads the letters. Both run in this browser. */
+  const canvasOf = (w, h) => { const c = make("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d", { willReadFrequently: true })]; };
+  async function pixels(src, limit = Infinity) {
+    const img = await new Promise((resolve) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => resolve(null); i.src = src; });
+    if (!img || !img.naturalWidth) return null;
+    const k = Math.min(1, Math.sqrt(limit / (img.naturalWidth * img.naturalHeight))), w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k)), [, ctx] = canvasOf(w, h);
+    ctx.fillStyle = "#fff"; if (limit < Infinity) ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    const { data } = ctx.getImageData(0, 0, w, h); return { data, width: w, height: h };
   }
-  async function loadOCR() {
-    if (window.Tesseract) return;
-    await new Promise((resolve, reject) => {
-      const script = make("script");
-      script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
-      script.onload = resolve; script.onerror = () => { script.remove(); reject(new Error("The screenshot reader could not load. Check your connection, or paste the text instead.")); };
-      document.head.append(script);
-    });
+  function ownEmoji({ cell, across, order }) {
+    const [c, ctx] = canvasOf(cell * across, cell * Math.ceil(order.length / across));
+    ctx.font = Math.round(cell * 0.72) + "px 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    order.forEach((e, i) => ctx.fillText(e, (i % across + 0.5) * cell, (Math.floor(i / across) + 0.54) * cell));
+    const { data } = ctx.getImageData(0, 0, c.width, c.height); return { data, width: c.width, height: c.height };
+  }
+  let ocr = null, screens = null, onProgress = null;
+  const NO_READER = "The screenshot reader could not load. Check your connection, or paste the text instead.";
+  function loadOCR() {
+    ocr = ocr || (async () => {
+      if (!window.Tesseract) await new Promise((resolve, reject) => {
+        const script = make("script"); script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+        script.onload = resolve; script.onerror = () => { script.remove(); reject(new Error(NO_READER)); };
+        document.head.append(script);
+      });
+      const worker = await window.Tesseract.createWorker("eng", 1, { logger: (m) => { if (m.status === "recognizing text" && onProgress) onProgress(m.progress || 0); }, errorHandler: () => {} }).catch((e) => { console.error(e); throw new Error(NO_READER); });
+      await worker.setParameters({ tessedit_pageseg_mode: "6" });
+      return worker;
+    })().catch((e) => { ocr = null; throw e; });
+    return ocr;
+  }
+  async function recognise({ data, width, height }) {
+    const [canvas, ctx] = canvasOf(width, height), page = ctx.createImageData(width, height);
+    for (let i = 0; i < data.length; i++) { page.data[i * 4] = page.data[i * 4 + 1] = page.data[i * 4 + 2] = data[i]; page.data[i * 4 + 3] = 255; }
+    ctx.putImageData(page, 0, 0);
+    const result = await (await loadOCR()).recognize(canvas);
+    return (result.data.words || []).map((w) => ({ text: w.text, confidence: w.confidence, ...w.bbox }));
   }
   async function extractText(file, label) {
-    const { source, width } = await prepareImage(file);
-    const result = await window.Tesseract.recognize(source, "eng", { logger: (m) => { if (m.status === "recognizing text") status(label + " " + Math.round((m.progress || 0) * 100) + "%"); } });
-    // Bubble position tells us who wrote what; without it the text is left unlabelled for the user to edit.
-    const lines = (result.data.lines || []).map((l) => ({ text: l.text, ...l.bbox }));
-    return (lines.length ? CuewiseEngine.labelBubbles(lines, width) : CuewiseEngine.fixOCR(result.data.text || "")).trim();
+    const url = URL.createObjectURL(file), img = await pixels(url, 16e6); URL.revokeObjectURL(url);
+    if (!img) throw new Error("This image could not be opened. Try a PNG or JPG screenshot.");
+    onProgress = (p) => status(label + " " + Math.round(p * 100) + "%");
+    screens = screens || new Worker("screenshot.js");
+    return new Promise((resolve, reject) => {
+      const stop = (e) => { screens.terminate(); screens = null; reject(e); };
+      screens.onerror = (e) => { e.preventDefault(); stop(new Error(NO_READER)); };
+      screens.onmessage = async ({ data: m }) => {
+        if (m.type === "done") return resolve(m);
+        if (m.type === "failed") return stop(new Error(m.error === NO_READER ? NO_READER : "This screenshot could not be read. Paste the text instead."));
+        const reply = { type: "answer", id: m.id };
+        try { if (m.type === "page") reply.value = await recognise(m); else { const sprite = await pixels(m.sprite); reply.value = sprite && { sprite, own: ownEmoji(m.own) }; } }
+        catch (e) { reply.error = e.message || "failed"; }
+        if (screens) screens.postMessage(reply);
+      };
+      screens.postMessage({ type: "read", img }, [img.data.buffer]);
+    }).finally(() => { onProgress = null; });
   }
   async function readScreenshots(files) {
     if (!files.length || state.busy) return;
@@ -121,17 +143,19 @@
     try {
       status("Loading the screenshot reader. The first time takes a moment.");
       await loadOCR();
-      let text = chat.value === SAMPLE ? "" : chat.value.trim(), read = 0;
+      let text = chat.value === SAMPLE ? "" : chat.value.trim(), read = 0, blanks = 0, lost = 0; const unsure = new Set();
       for (const [i, file] of good.entries()) {
-        const found = await extractText(file, good.length > 1 ? "Reading screenshot " + (i + 1) + " of " + good.length + "…" : "Reading the screenshot…");
-        if (found) { text = text ? CuewiseEngine.joinScreens(text, found) : found; read++; chat.value = text; }
+        const { text: found, doubtful, emoji, garbled } = await extractText(file, good.length > 1 ? "Reading screenshot " + (i + 1) + " of " + good.length + "…" : "Reading the screenshot…");
+        if (garbled) lost++; // nonsense in the box would be worse than nothing
+        else if (found) { text = text ? CuewiseEngine.joinScreens(text, found) : found; read++; blanks += emoji; doubtful.forEach((w) => unsure.add(w)); chat.value = text; }
       }
       refreshSpeakers();
       const skipped = files.length - good.length;
-      if (!read) status("No readable text found. Try a sharper screenshot, or paste the text.", true);
+      if (!read) status(lost ? "Most of this could not be read. The reader knows English letters only, and needs a sharp screenshot. Paste the text instead." : "No readable text found. Try a sharper screenshot, or paste the text.", true);
       else {
-        const sides = CuewiseEngine.parse(chat.value).names.length > 0;
-        status("Read " + read + (read === 1 ? " screenshot" : " screenshots") + " on your device. Check the text" + (good.length > 1 ? " and its order" : "") + (sides ? "" : ", and start each line with You: or Them:") + "." + (skipped ? " Skipped " + skipped + " unsupported file" + (skipped > 1 ? "s." : ".") : ""));
+        const sides = CuewiseEngine.parse(chat.value).names.length > 0, words = [...unsure];
+        const check = (words.length ? " Hard to read: " + words.slice(0, 6).map((w) => "\u201c" + w + "\u201d").join(", ") + (words.length > 6 ? " and " + (words.length - 6) + " more." : ".") : "") + (blanks ? " Replace [emoji] with the emoji you see, or leave it." : "");
+        status("Read " + read + (read === 1 ? " screenshot" : " screenshots") + " on your device. Check the text" + (good.length > 1 ? " and its order" : "") + (sides ? "" : ", and start each line with You: or Them:") + "." + check + (skipped ? " Skipped " + skipped + " unsupported file" + (skipped > 1 ? "s." : ".") : "") + (lost ? " Left out " + lost + " that could not be read." : ""));
       }
     } catch (error) { console.error(error); status(error.message || "The screenshot could not be read. Paste the text instead.", true); }
     finally { state.busy = false; $("shotBtn").disabled = $("readBtn").disabled = false; }

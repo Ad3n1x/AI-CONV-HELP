@@ -69,7 +69,7 @@ Never claim to know hidden feelings, attraction, personality, honesty, diagnosis
 
 ALERTS: list a message only when its words, direct or indirect, carry one of: "boundary" (a refusal, or a request for space, distance or to stop, aimed at the reader), "self_harm" (the writer may be thinking of suicide or of hurting themselves), "threat" (a threat to hurt, expose or control someone). Copy the exact words. Obvious jokes, song titles and games are not alerts. Use an empty list when there is none.
 
-"messages" are numbered; "You" is the person asking for help. Tokens such as [name 1] or [number 1] stand for private details that were hidden: copy them exactly, never guess what they hide. Return ONLY valid JSON:
+"messages" are numbered; "You" is the person asking for help. Tokens such as [name 1] or [number 1] stand for private details that were hidden: copy them exactly, never guess what they hide. [emoji] is an emoji that could not be read from a screenshot: do not guess it. Return ONLY valid JSON:
 {"messages":[{"index":0,"emotions":[{"emotion":"one of: ${EMOTIONS.join(", ")}","strength":"stated|strong|possible","quote":"exact words from that message","why":"under 20 words"}]}],"alerts":[{"index":0,"type":"boundary|self_harm|threat","quote":"exact words from that message"}],"summaryTitle":"","summaryText":"","interpretations":[{"title":"","detail":""}],"unknowns":[""],"do":"","avoid":"","replies":[{"title":"","text":"","fits":""}]}
 List only messages that have an emotion, at most 3 emotions each.
 
