@@ -35,9 +35,9 @@ Help a user understand what a conversation literally communicates, consider more
 
 ## Current implementation baseline
 
-The current `main` branch provides a responsive browser interface, PNG/JPG/WEBP screenshot input with browser-side OCR, local heuristic analysis and optional server-side AI analysis. The API supports Gemini, Groq, OpenRouter and OpenAI through a configurable provider order, validates input and output, applies timeouts and a per-instance in-memory request limit, and returns three editable reply candidates.
+The current `main` branch provides a responsive browser interface, PNG/JPG/WEBP screenshot input with browser-side OCR, on-device emotion reading with quoted evidence and optional server-side AI analysis. The API uses free Groq, Gemini and OpenRouter models by default (OpenAI only if named), validates input and output, applies timeouts and a per-instance in-memory request limit, and returns three editable reply candidates.
 
-The existing README describes the multi-provider implementation accurately. The older `PROJECT_PLAN.md` and `TODO.md` are stale: they still describe the earlier OpenAI-only API. This documentation correction aligns them with the current code; it does not claim that a real production AI request, provider quota, abuse-control setup or usability study has been independently verified.
+The README lists measured accuracy and limits. This document does not claim that a real production AI request, provider quota, abuse-control setup or usability study has been independently verified.
 
 ## Acceptance criteria
 
