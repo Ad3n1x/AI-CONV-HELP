@@ -15,6 +15,13 @@
   }
   function status(message, bad) { $("shotStatus").textContent = message; $("shotStatus").classList.toggle("bad", !!bad); }
 
+  /* ---------- Motion: every animation is decoration, so nothing waits for one and reduced motion turns them off ---------- */
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)"), mouse = window.matchMedia("(hover: hover) and (pointer: fine)");
+  function replay(el, className) { el.classList.remove(className); void el.offsetWidth; el.classList.add(className); }
+  function placeJump() { $("jumpBtn").classList.toggle("show", document.body.dataset.view === "result" && $("replies").getBoundingClientRect().top > window.innerHeight * 0.8); }
+  // Lets the browser show the pressed button before heavy work starts.
+  const painted = () => new Promise((resolve) => { const t = setTimeout(resolve, 60); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); resolve(); })); });
+
   /* ---------- Compose ---------- */
   const goal = () => document.querySelector("input[name=goal]:checked").value;
   const options = () => ({ goal: goal(), tone: $("tone").value, context: $("context").value.trim() });
@@ -38,7 +45,9 @@
   }
   let speakerTimer;
   chat.addEventListener("input", () => { clearTimeout(speakerTimer); speakerTimer = setTimeout(refreshSpeakers, 250); });
-  chat.addEventListener("focus", loadModel, { once: true });
+  // Fetch and unpack the model at the first sign of use, so the first reading does not stall the page.
+  const warm = () => loadModel().then((ok) => { if (ok) (window.requestIdleCallback || setTimeout)(() => CuewiseEngine.readMessage("warming up, looking forward to it")); });
+  for (const type of ["pointerdown", "focusin"]) $("form").addEventListener(type, warm, { once: true });
   $("sampleBtn").addEventListener("click", () => { chat.value = SAMPLE; status(""); refreshSpeakers(); document.querySelector("input[name=goal][value=apologize]").checked = true; $("readBtn").focus(); notify("Example added. Press Read this chat."); });
 
   /* ---------- AI consent: name the services and say what they may do with the text ---------- */
@@ -149,15 +158,16 @@
     if (text.length > MAX) { status("That is " + text.length.toLocaleString() + " characters. Keep it under " + MAX.toLocaleString() + "; the latest messages matter most.", true); chat.focus(); return; }
     clearTimeout(speakerTimer); refreshSpeakers();
     if (!$("selfField").hidden && !self()) { $("selfField").classList.add("ask"); $("selfField").scrollIntoView({ block: "center" }); document.querySelector("input[name=self]").focus(); notify("Choose which one is you first."); return; }
-    status(""); state.busy = true; $("readBtn").disabled = true; $("readBtn").textContent = "Reading…";
+    status(""); state.busy = true; $("readBtn").disabled = true; $("readBtn").textContent = "Reading…"; $("readBtn").classList.add("working");
     try {
-      await loadModel();
-      state.read = CuewiseEngine.analyze(text, { self: self() });
+      await Promise.all([loadModel(), painted()]);
+      const found = await CuewiseEngine.analyzeInSlices(text, { self: self() });
+      state.read = found;
       state.ai = null; state.sent = false; state.edited = state.showAll = false; state.run++;
-      render(); show("result", true);
+      render(); show("result", true); replay($("result"), "enter"); $("compose").classList.add("seen");
       if (consent.checked) askAI();
     } catch (error) { console.error(error); status("Something went wrong while reading this chat. Please try again.", true); }
-    finally { state.busy = false; $("readBtn").disabled = false; $("readBtn").textContent = "Read this chat"; }
+    finally { state.busy = false; $("readBtn").disabled = false; $("readBtn").textContent = "Read this chat"; $("readBtn").classList.remove("working"); }
   });
 
   async function requestAI() {
@@ -172,17 +182,19 @@
     state.sent = true;
     const run = ++state.run, wanted = goal() + $("tone").value;
     notice(""); $("rewriteBtn").hidden = true;
-    $("reader").className = "reader busy"; $("reader").textContent = "Read on your device. AI is taking a closer look…";
+    $("reader").className = "reader busy"; $("reader").textContent = "Read on your device. AI is taking a closer look";
+    $("result").classList.remove("enter"); $("result").classList.add("waiting");
+    clearTimeout(state.slow); state.slow = setTimeout(() => { if (run === state.run) $("reader").textContent = "AI is taking longer than usual. The reading below is ready to use"; }, 9000);
     try {
       const ai = await requestAI();
       if (run !== state.run) return;
       state.ai = ai; state.aiGoal = wanted;
       const keep = state.edited; // never overwrite a reply someone is writing
-      render(keep);
+      render(keep); replay($("result"), "updated");
       if (keep) notice("The AI reading is in. Your edited replies were left alone.", "Use the AI replies", () => { state.edited = false; renderReplies(); notice(""); });
     } catch (error) {
       if (run !== state.run) return;
-      render(true);
+      render(true); $("result").classList.remove("waiting");
       notice((error instanceof TypeError ? "The AI service could not be reached." : error.message) + (state.ai ? " The earlier AI reading is still shown." : " This is the on-device reading."), "Try again", askAI);
     }
   }
@@ -191,11 +203,11 @@
   function combined() {
     const ai = state.ai, read = ai ? CuewiseCoach.escalate(state.read, ai.alerts) : state.read, local = CuewiseCoach.coach(read, options());
     if (!ai) return { ...local, read };
-    const messages = read.messages.map((m) => ({ ...m, emotions: ai.emotions.filter((e) => e.message === m.i).map((e) => ({ ...e, agreed: m.emotions.some((x) => x.emotion === e.emotion) })) }));
+    const messages = read.messages.map((m) => ({ ...m, emotions: m.i < (ai.from || 0) ? m.emotions : ai.emotions.filter((e) => e.message === m.i).map((e) => ({ ...e, agreed: m.emotions.some((x) => x.emotion === e.emotion) })) }));
     const locked = CuewiseCoach.LOCKED.includes(local.situation), fresh = state.aiGoal === goal() + $("tone").value;
     return { ...local, read: { ...read, messages }, ai,
       // Limits, threats and safety are never left to a provider's judgement.
-      ...(locked ? {} : { summaryTitle: ai.summaryTitle, summaryText: ai.summaryText, interpretations: ai.interpretations }), ...(!locked && fresh ? { replies: ai.replies, aiReplies: true } : {}),
+      ...(locked ? {} : { summaryTitle: ai.summaryTitle, summaryText: ai.summaryText, interpretations: ai.interpretations, next: ai.next && ai.next.do ? ai.next : local.next }), ...(!locked && fresh ? { replies: ai.replies, aiReplies: true } : {}),
       unknowns: ai.unknowns.length ? ai.unknowns : local.unknowns };
   }
 
@@ -242,18 +254,20 @@
   }
   function render(keepReplies) {
     const data = combined(), { read, ai } = data;
-    notice("");
+    notice(""); clearTimeout(state.slow);
+    $("result").classList.remove("waiting", "updated");
+    $("adviceDo").textContent = data.next.do; $("adviceAvoid").textContent = data.next.avoid; $("adviceAvoid").parentElement.hidden = !data.next.avoid;
     $("reading").classList.toggle("alert", ["safety", "threat"].includes(data.situation));
     $("readTitle").textContent = data.summaryTitle; withHelpline($("readText"), data.summaryText);
     $("reader").className = "reader";
-    $("reader").textContent = !ai ? state.sent ? "Read on your device. The chat was also sent to the AI service, but no reading came back." : "Read on your device. Nothing was sent." : "Read by " + (ai.providerLabel || ai.provider) + ", then checked against the chat." + (ai.dropped ? " " + ai.dropped + (ai.dropped === 1 ? " claim" : " claims") + " removed for lack of evidence." : "");
+    $("reader").textContent = !ai ? state.sent ? "Read on your device. The chat was also sent to the AI service, but no reading came back." : "Read on your device. Nothing was sent." : "Read by " + (ai.providerLabel || ai.provider) + ", then checked against the chat." + (ai.dropped ? " " + ai.dropped + (ai.dropped === 1 ? " claim" : " claims") + " removed for lack of evidence." : "") + (ai.from ? " The chat was long, so it read the latest " + (read.messages.length - ai.from) + " messages." : "");
     $("alternatives").replaceChildren(...data.interpretations.flatMap(([title, detail]) => { const d = make("div"); d.append(make("dt", "", title), make("dd", "", detail)); return d; }));
     $("unknowns").replaceChildren(...data.unknowns.map((u) => make("li", "", u)));
 
     const alerts = [["boundary", read.boundary], ["threat", read.threat], ["safety", read.selfHarm]].filter(([, a]) => a).map(([kind, a]) => ({ kind, ...a }));
     const all = read.messages, shown = state.showAll || all.length <= LONG ? all : all.slice(-LONG);
-    $("messages").replaceChildren(...shown.map((m) => row(m, alerts)));
-    $("messages").classList.remove("fresh"); void $("messages").offsetWidth; $("messages").classList.add("fresh");
+    // Bubbles arrive in reading order; only the last ten are staggered, so a long chat is not a long wait.
+    $("messages").replaceChildren(...shown.map((m, i) => { const li = row(m, alerts); li.style.setProperty("--i", Math.max(0, Math.min(i, i - shown.length + 10))); return li; }));
     $("earlierBtn").hidden = shown.length === all.length; $("earlierBtn").textContent = "Show " + (all.length - shown.length) + " earlier messages";
     if (!keepReplies) renderReplies(data);
   }
@@ -261,7 +275,8 @@
 
   /* ---------- Replies ---------- */
   const BLANK = /\[[^\]\n]+\]/;
-  const grow = (t) => { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; };
+  const sizes = window.CSS && CSS.supports("field-sizing", "content");
+  const grow = (t) => { if (sizes) return; t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; };
   function renderReplies(data = combined()) {
     const locked = CuewiseCoach.LOCKED.includes(data.situation);
     $("replyControls").hidden = locked;
@@ -270,14 +285,14 @@
       : locked ? "Safety comes first here, so these don't follow your chosen goal or tone."
       : data.replies.some((r) => BLANK.test(r.text)) ? "Edit any of these. Fill in the [brackets] with what really happened." : "Edit any of these until it sounds like you.";
     $("replyList").replaceChildren(...data.replies.map((reply, i) => {
-      const li = make("li", "reply"), label = make("label", "", reply.title), text = make("textarea"), actions = make("div"), copy = make("button", "btn quiet", "Copy");
+      const li = make("li", "reply"), hint = reply.fits ? make("span", "fits", reply.fits) : null, label = make("label", "", reply.title), text = make("textarea"), actions = make("div"), copy = make("button", "btn quiet", "Copy");
       text.id = "reply" + i; label.htmlFor = text.id; text.value = reply.text; text.rows = 1; copy.type = "button"; copy.setAttribute("aria-label", "Copy reply: " + reply.title);
       text.addEventListener("input", () => { state.edited = true; grow(text); });
       copy.addEventListener("click", () => copyReply(text, copy));
       if (navigator.share) { const share = make("button", "btn plain", "Share"); share.type = "button"; share.setAttribute("aria-label", "Share reply: " + reply.title); share.addEventListener("click", () => { if (ready(text)) navigator.share({ text: text.value.trim() }).catch(() => {}); }); actions.append(share); }
-      actions.append(copy); li.append(label, text, actions); return li;
+      actions.append(copy); if (hint) { hint.id = "fits" + i; text.setAttribute("aria-describedby", hint.id); label.append(hint); } li.style.setProperty("--i", i); li.append(label, text, actions); return li;
     }));
-    $("replyList").querySelectorAll("textarea").forEach(grow);
+    $("replyList").querySelectorAll("textarea").forEach(grow); replay($("replyList"), "dealt");
   }
   /* A reply with a blank left in it stops once, with the blank selected. */
   function ready(text) {
@@ -294,7 +309,7 @@
       setTimeout(() => { button.textContent = "Copy"; button.classList.remove("copied"); }, 2000);
     } catch { text.focus(); text.select(); notify("Copying was blocked. The reply is selected, so copy it by hand."); }
   }
-  window.addEventListener("resize", () => $("replyList").querySelectorAll("textarea").forEach(grow));
+  let sizing; window.addEventListener("resize", () => { cancelAnimationFrame(sizing); sizing = requestAnimationFrame(() => $("replyList").querySelectorAll("textarea").forEach(grow)); });
   if (document.fonts) document.fonts.ready.then(() => $("replyList").querySelectorAll("textarea").forEach(grow));
 
   // The result page has its own goal and tone, kept in step with the first page.
@@ -310,12 +325,20 @@
   function show(view, push) {
     document.body.dataset.view = view; $("compose").hidden = view !== "compose"; $("result").hidden = view !== "result";
     if (push && !(history.state && history.state.view === "result")) history.pushState({ view: "result" }, "");
-    $("toast").classList.remove("show"); window.scrollTo(0, 0);
+    $("toast").classList.remove("show"); window.scrollTo(0, 0); placeJump();
     if (view === "result") { $("goal2").value = goal(); $("tone2").value = $("tone").value; $("replyList").querySelectorAll("textarea").forEach(grow); $("readTitle").focus({ preventScroll: true }); }
-    else { state.run++; chat.focus({ preventScroll: true }); }
+    else { state.run++; $("result").classList.remove("enter"); (mouse.matches ? chat : $("composeTitle")).focus({ preventScroll: true }); } // focusing the box on a phone would open the keyboard
   }
   if (history.state && history.state.view) history.replaceState(null, "");
-  window.addEventListener("popstate", (e) => show(e.state && e.state.view === "result" && state.read ? "result" : "compose"));
+  history.scrollRestoration = "manual";
+  window.addEventListener("popstate", (e) => {
+    show(e.state && e.state.view === "result" && state.read ? "result" : "compose");
+    if (e.hasUAVisualTransition) $("compose").classList.remove("back"); else replay($("compose"), "back"); // the browser's own swipe is animation enough
+  });
+  // Small screens: a shortcut to the replies until they are on screen.
+  if (window.IntersectionObserver) new IntersectionObserver(placeJump, { rootMargin: "0px 0px -20% 0px" }).observe($("replies"));
+  window.addEventListener("resize", placeJump);
+  $("jumpBtn").addEventListener("click", () => { $("replies").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "start" }); $("repliesTitle").focus({ preventScroll: true }); });
   $("editBtn").addEventListener("click", () => history.back());
   $("newBtn").addEventListener("click", () => {
     form.reset(); chat.value = ""; state.read = state.ai = null; status(""); refreshSpeakers(); showContext(); showConsent(); history.back();

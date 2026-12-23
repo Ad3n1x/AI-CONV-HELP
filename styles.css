@@ -10,6 +10,7 @@
   --accent:#0d5c46;--accent-down:#09412f;--on-accent:#fff;--mine:#cfead8;--theirs:#fff;
   --neg:#ffc4b1;--pos:#bfe8ad;--amb:#ffe07a;--neg-line:#b5401d;--pos-line:#2f7a1c;--amb-line:#8a6800;
   --alert:#fbe3dc;--alert-line:#b5401d;
+  --out:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.3,1.5,.5,1);
   --display:"Bricolage","Avenir Next","Segoe UI",sans-serif;--text:"Atkinson","Segoe UI",system-ui,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root{
@@ -21,7 +22,7 @@
 }}
 
 *,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;interpolate-size:allow-keywords}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.55 var(--text);min-height:100dvh;display:flex;flex-direction:column}
 h1,h2,p,ol,ul,dl,dd,figure,fieldset{margin:0;padding:0;border:0}
 ol,ul{list-style:none}
@@ -34,7 +35,8 @@ h2{font-size:1.375rem;letter-spacing:-.01em;line-height:1.2}
 [hidden]{display:none!important}
 button,input,textarea,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-h2:focus{outline:none}
+h1:focus,h2:focus{outline:none}
+button,label,summary,select{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 a{color:var(--accent)}
 .skip{position:absolute;left:-999px}
 .skip:focus{left:1rem;top:1rem;z-index:9;background:var(--surface);padding:.75rem 1rem}
@@ -48,12 +50,14 @@ svg{flex:none}
 main{flex:1;padding-block:1rem 3.5rem}
 body[data-view=compose] .only-result{display:none}
 
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:2.75rem;padding:.5rem 1rem;border:1px solid transparent;border-radius:.75rem;background:none;font-weight:600;cursor:pointer;text-align:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:2.75rem;padding:.5rem 1rem;border:1px solid transparent;border-radius:.75rem;background:none;font-weight:600;cursor:pointer;text-align:center;transition:background .15s,border-color .15s,color .15s,transform .2s var(--out)}
+.btn:active:not(:disabled){transform:scale(.96);transition-duration:.05s}
 .btn svg{width:1.25rem;height:1.25rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .primary{background:var(--accent);color:var(--on-accent);min-height:3.25rem;font-size:1.125rem;padding-inline:1.75rem}
-.primary:hover{background:var(--accent-down)}
+.working{position:relative;overflow:hidden}
+.working::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgb(255 255 255/.22) 50%,transparent 70%);animation:slide 1.1s linear infinite}
+@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 .quiet{border-color:var(--edge);background:var(--surface)}
-.quiet:hover{border-color:var(--ink)}
 .plain{color:var(--accent);text-decoration:underline;text-underline-offset:.2em}
 .btn:disabled{opacity:.6;cursor:progress}
 
@@ -77,8 +81,9 @@ textarea{resize:vertical;line-height:1.5}
 .row{display:flex;flex-wrap:wrap;gap:.5rem}
 .chips label{position:relative;font-weight:500}
 .chips input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.chips span{display:flex;align-items:center;min-height:2.75rem;padding:.4rem .95rem;border:1px solid var(--edge);border-radius:99px}
-.chips input:hover+span{border-color:var(--ink)}
+.chips span{display:flex;align-items:center;min-height:2.75rem;padding:.4rem .95rem;border:1px solid var(--edge);border-radius:99px;transition:background .18s,border-color .18s,color .18s,transform .25s var(--out)}
+.chips input:active+span{transform:scale(.95)}
+@media (hover:hover){.primary:hover{background:var(--accent-down)}.quiet:hover,.chips input:hover+span{border-color:var(--ink)}}
 .chips input:checked+span{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
 .chips input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
 #selfField.ask{background:var(--amb);margin-inline:-.75rem;padding:.75rem;border-radius:1rem}
@@ -86,7 +91,7 @@ textarea{resize:vertical;line-height:1.5}
 #selfField.ask input:checked+span{background:var(--accent)}
 summary{cursor:pointer;font-weight:600;min-height:2.75rem;display:flex;align-items:center;gap:.6rem;list-style:none}
 summary::-webkit-details-marker{display:none}
-summary::before{content:"";width:.5rem;height:.5rem;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s;margin-inline:.15rem .1rem;flex:none}
+summary::before{content:"";width:.5rem;height:.5rem;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .25s var(--out);margin-inline:.15rem .1rem;flex:none}
 details[open]>summary::before{transform:rotate(45deg)}
 .more{border-block:1px solid var(--line);padding-block:.25rem}
 .more summary span{font-weight:400;color:var(--muted)}
@@ -98,12 +103,14 @@ details[open]>summary::before{transform:rotate(45deg)}
 .switch{display:flex;align-items:center;gap:.75rem;min-height:2.75rem;cursor:pointer;position:relative}
 .switch input{position:absolute;width:3.25rem;height:2.75rem;margin:0;opacity:0;cursor:pointer}
 .track{width:3.25rem;height:1.9rem;border-radius:99px;border:2px solid var(--edge);flex:none;position:relative;transition:background .15s}
-.track::after{content:"";position:absolute;inset:.2rem auto .2rem .2rem;aspect-ratio:1;border-radius:50%;background:var(--edge);transition:transform .15s}
+.track::after{content:"";position:absolute;inset:.2rem auto .2rem .2rem;aspect-ratio:1;border-radius:50%;background:var(--edge);transition:transform .28s var(--spring),background .15s}
 .switch input:checked+.track{background:var(--accent);border-color:var(--accent)}
 .switch input:checked+.track::after{background:var(--on-accent);transform:translateX(1.35rem)}
 .switch input:focus-visible+.track{outline:3px solid var(--accent);outline-offset:2px}
 .switch input:disabled~*{opacity:.65}
-.submit{display:grid;gap:.5rem;text-align:center;position:sticky;bottom:0;background:var(--surface);padding-block:.75rem max(.5rem,env(safe-area-inset-bottom));margin-bottom:-.5rem;border-top:1px solid var(--line)}
+/* Pinned only once there is something to read, so it never covers an empty form. */
+.composer:has(#chatText:not(:placeholder-shown)) .submit{position:sticky;bottom:0}
+.submit{display:grid;gap:.5rem;text-align:center;background:var(--surface);padding-block:.75rem max(.5rem,env(safe-area-inset-bottom));margin-bottom:-.5rem;border-top:1px solid var(--line)}
 
 /* Bubbles and marks */
 .bubble{width:fit-content;max-width:min(88%,34rem);background:var(--theirs);border-radius:1.15rem 1.15rem 1.15rem .3rem;padding:.6rem .9rem;overflow-wrap:anywhere;white-space:pre-line}
@@ -113,8 +120,6 @@ mark.neg{--m:var(--neg);--l:var(--neg-line)}mark.pos{--m:var(--pos);--l:var(--po
 mark.stated,mark.strong{background:linear-gradient(var(--m),var(--m)) no-repeat 0/100% 100%}
 mark.stated{box-shadow:inset 0 -.14em var(--l)}
 mark.possible{text-decoration:underline dashed var(--l) 2px;text-underline-offset:.25em}
-.fresh mark.stated,.fresh mark.strong{animation:ink .55s .15s ease-out backwards}
-@keyframes ink{from{background-size:0 100%}}
 .specimen{display:grid;gap:.55rem;background:var(--wall);border-radius:1.25rem;padding:1.25rem}
 .caption{font-size:.9375rem;line-height:1.45;color:var(--muted);max-width:42ch;margin:0 0 .7rem .25rem}
 .caption:last-child{margin-bottom:0}
@@ -124,8 +129,8 @@ mark.possible{text-decoration:underline dashed var(--l) 2px;text-underline-offse
 .result{display:grid;gap:1.25rem;grid-template-columns:minmax(0,1fr)}
 .resultbar{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem}
 .reader{font-size:.9375rem;color:var(--muted)}
-.reader.busy::before{content:"";display:inline-block;width:.6rem;height:.6rem;border-radius:50%;background:var(--accent);margin-right:.5rem;animation:pulse 1s infinite alternate}
-@keyframes pulse{to{opacity:.25}}
+.reader.busy::after{content:"";display:inline-block;width:1.4em;height:.32em;margin-left:.4em;vertical-align:.1em;background:radial-gradient(circle closest-side,var(--accent) 92%,transparent) 0/33.4% 100%;animation:dots 1.2s steps(4,jump-none) infinite}
+@keyframes dots{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 .notice{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;background:var(--surface);border:1px solid var(--edge);border-radius:.9rem;padding:.75rem 1rem}
 .notice p{flex:1 1 16rem}
 .grid{display:grid;gap:2.25rem;grid-template-columns:minmax(0,1fr)}
@@ -133,6 +138,9 @@ mark.possible{text-decoration:underline dashed var(--l) 2px;text-underline-offse
 .reading h2{font-size:clamp(1.75rem,1.35rem + 1.7vw,2.5rem);letter-spacing:-.02em;line-height:1.1}
 .reading .lede{color:var(--ink)}
 .reading.alert{background:var(--alert);border:2px solid var(--alert-line);border-radius:1.25rem;padding:1.25rem}
+.advice{display:grid;gap:.6rem;background:var(--surface);border:1px solid var(--line);border-radius:1.15rem;padding:.9rem 1.1rem;margin-block:.25rem .35rem}
+.advice div{display:grid;grid-template-columns:3.6rem minmax(0,1fr);gap:.5rem}
+.advice dt{font-weight:650}.advice div:first-child dt{color:var(--pos-line)}.advice div:last-child dt{color:var(--neg-line)}
 .fold{border-top:1px solid var(--line)}
 .fold+.fold{margin-top:-.75rem}
 .fold:last-child{border-bottom:1px solid var(--line)}
@@ -145,8 +153,9 @@ mark.possible{text-decoration:underline dashed var(--l) 2px;text-underline-offse
 .mine .who{text-align:right}
 .tags{display:flex;flex-wrap:wrap;gap:0 .9rem;margin:.1rem .25rem 0;font-size:.9375rem}
 .mine .tags{justify-content:flex-end}
-.tag summary{min-height:2rem;gap:.35rem;font-weight:500;color:var(--muted)}
+.tag summary{position:relative;min-height:2rem;gap:.35rem;font-weight:500;color:var(--muted)}
 .tag summary::before{width:.4rem;height:.4rem}
+.tag summary::after{content:"";position:absolute;inset:-.375rem 0} /* 44px to tap, 32px to look at */
 .tag summary b{color:var(--ink);font-weight:650}
 .tag[open]{flex-basis:100%}
 .tag p{color:var(--muted);max-width:44ch;padding:0 0 .4rem 1rem}
@@ -158,9 +167,11 @@ mark.possible{text-decoration:underline dashed var(--l) 2px;text-underline-offse
 .replies{display:grid;gap:1rem;align-content:start}
 #replyList{display:grid;gap:.9rem}
 .reply{background:var(--surface);border:1px solid var(--line);border-radius:1.15rem;padding:.85rem 1rem 1rem;display:grid;gap:.5rem}
+.reply{transition:border-color .15s}
 .reply:focus-within{border-color:var(--accent)}
-.reply label{font-size:.9375rem;color:var(--muted)}
-.reply textarea{border:0;padding:0;border-radius:.2rem;background:none;resize:none;font-size:1.125rem;line-height:1.45;overflow:hidden;min-height:1.7rem}
+.reply label{font-size:.9375rem}
+.fits{display:block;font-weight:400;color:var(--muted)}
+.reply textarea{field-sizing:content;border:0;padding:0;border-radius:.2rem;background:none;resize:none;font-size:1.125rem;line-height:1.45;overflow:hidden;min-height:1.7rem}
 .reply textarea:focus-visible{outline:none}
 .reply div{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end}
 .copied{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
@@ -168,19 +179,64 @@ mark.possible{text-decoration:underline dashed var(--l) 2px;text-underline-offse
 .foot{padding-block:1.5rem 2rem;color:var(--muted);font-size:.9375rem;display:grid;gap:.4rem}
 .foot p{max-width:75ch}
 :where(input,textarea,summary,.chips label){scroll-margin-block:1rem 8rem}
-.toast{position:fixed;left:50%;bottom:max(1.25rem,env(safe-area-inset-bottom));transform:translate(-50%,1rem);max-width:calc(100vw - 2rem);width:max-content;background:var(--ink);color:var(--bg);padding:.75rem 1.1rem;border-radius:.9rem;font-weight:600;opacity:0;visibility:hidden;transition:.18s;z-index:5}
+.toast{position:fixed;left:50%;bottom:max(1.25rem,env(safe-area-inset-bottom));transform:translate(-50%,1.25rem) scale(.96);max-width:calc(100vw - 2rem);width:max-content;background:var(--ink);color:var(--bg);padding:.75rem 1.1rem;border-radius:.9rem;font-weight:600;opacity:0;visibility:hidden;transition:opacity .18s,transform .35s var(--spring),visibility .18s;z-index:5}
 .toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.jump{position:fixed;left:50%;bottom:max(1rem,env(safe-area-inset-bottom));z-index:4;border-radius:99px;min-height:3rem;font-size:1.0625rem;padding-inline:1.4rem 1.1rem;box-shadow:0 .4rem 1.2rem rgb(0 0 0/.22);transform:translate(-50%,1.5rem);opacity:0;visibility:hidden;transition:opacity .2s,transform .35s var(--out),visibility .2s,background .15s}
+.jump.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.jump.show:active:not(:disabled){transform:translate(-50%,0) scale(.96)}
+.jump.show~.toast{bottom:5rem}
+#replies{scroll-margin-top:1rem}
 
-@media (min-width:60rem){
-  .compose{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);grid-template-rows:auto 1fr;gap:2rem clamp(2rem,5vw,4.5rem);padding-top:1.5rem}
-  .composer{grid-column:2;grid-row:1/3}
-  .intro{padding-top:1rem}
-  .specimen{align-self:start}
-  #chatText{min-height:12rem}
-  .submit{position:static;border:0;grid-template-columns:auto 1fr;align-items:center;text-align:left;gap:1rem;padding-block:0;margin:0}
-  .grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:2.25rem clamp(2rem,4vw,3.5rem)}
-  .reading{grid-column:2;grid-row:1}.replies{grid-column:2;grid-row:2}
-  .thread{grid-column:1;grid-row:1/3;align-self:start}
+/* Motion. The one set piece is the reading itself: bubbles arrive in order, then ink runs across the words that matter. */
+.fold::details-content,.more::details-content,.tag::details-content{height:0;opacity:0;overflow:clip;transition:height .28s var(--out),opacity .2s,content-visibility .28s allow-discrete}
+.fold[open]::details-content,.more[open]::details-content,.tag[open]::details-content{height:auto;opacity:1}
+#selfField,.notice{transition:opacity .25s,transform .3s var(--out)}
+@starting-style{#selfField,.notice{opacity:0;transform:translateY(-.5rem)}}
+.enter .reading>*{animation:rise .42s calc(var(--n,0)*45ms) var(--out) backwards}
+.enter .reading>:nth-child(2){--n:1}.enter .reading>:nth-child(3){--n:2}.enter .reading>:nth-child(4){--n:3}.enter .reading>:nth-child(5){--n:4}
+.enter #messages .bubble,.enter #messages .who{animation:arrive .4s calc(var(--i)*55ms + 60ms) var(--out) backwards;transform-origin:0 100%}
+.enter #messages .mine .bubble,.enter #messages .mine .who{--from:.9rem;transform-origin:100% 100%}
+.enter #messages .tags,.enter #messages .note{animation:appear .3s calc(var(--i)*55ms + 480ms) ease-out backwards}
+.enter #messages mark:is(.stated,.strong){animation:ink .5s calc(var(--i)*55ms + 330ms) cubic-bezier(.5,0,.3,1) backwards}
+.updated .reading>:not(.fold){animation:rise .4s var(--out) backwards}
+.updated #messages mark:is(.stated,.strong){animation:ink .5s calc(var(--i)*55ms) cubic-bezier(.5,0,.3,1) backwards}
+.updated #messages :is(.tags,.note){animation:appear .3s ease-out backwards}
+.dealt .reply{animation:rise .38s calc(var(--i)*60ms) var(--out) backwards}
+.enter .dealt .reply{animation-delay:calc(var(--i)*70ms + 180ms)}
+.waiting .reader{position:relative}
+.waiting .reader::before{content:"";position:absolute;left:0;bottom:-.4rem;width:3.5rem;height:3px;border-radius:3px;background:var(--accent);transform-origin:0;animation:breathe 1.1s ease-in-out infinite alternate}
+.compose:not(.seen) .specimen>*{animation:rise .45s calc(var(--n)*55ms + 60ms) var(--out) backwards}
+.specimen>:nth-child(1){--n:0}.specimen>:nth-child(2){--n:1}.specimen>:nth-child(3){--n:4}.specimen>:nth-child(4){--n:6}.specimen>:nth-child(5){--n:7}.specimen>:nth-child(6){--n:9}
+.compose:not(.seen) .specimen mark{animation:ink .5s .35s cubic-bezier(.5,0,.3,1) backwards}
+@keyframes rise{from{opacity:0;transform:translateY(.7rem)}}
+@keyframes arrive{from{opacity:0;transform:translateX(var(--from,-.9rem)) scale(.96)}}
+@keyframes appear{from{opacity:0}}
+@keyframes ink{from{background-size:0 100%;box-shadow:inset 0 0 transparent}}
+@keyframes breathe{from{transform:scaleX(.15);opacity:.4}}
+
+/* Going back slides in from the left. These stay clickable from the first frame, which page-level view transitions do not. */
+.compose.back>*{animation:come .3s var(--out) backwards}
+@keyframes come{from{opacity:0;transform:translateX(-1.25rem)}}
+/* Short screens (a phone on its side): nothing pinned, or it would cover the text box. */
+@media (max-height:34rem){.submit{position:static!important;border:0}.jump{display:none}main{padding-top:.25rem}.top{min-height:3.5rem}h1{font-size:2.25rem}}
+/* Small tablets: one column, but the wide parts share the row. */
+@media (min-width:40rem) and (max-width:51.99rem){
+  .specimen{grid-template-columns:1fr 1fr;gap:.55rem 1.5rem;grid-auto-flow:column;grid-template-rows:repeat(3,auto)}
+  .submit{grid-template-columns:auto 1fr;align-items:center;text-align:left;gap:1rem}
 }
+@media (min-width:52rem){
+  .compose{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);grid-template-rows:auto 1fr;gap:1.75rem clamp(1.5rem,5vw,4.5rem)}
+  .composer{grid-column:2;grid-row:1/3}
+  .specimen{align-self:start}
+  .submit{position:static!important;border:0;grid-template-columns:auto 1fr;align-items:center;text-align:left;gap:1rem;padding-block:0;margin:0}
+  .grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:2.25rem clamp(1.5rem,4vw,3.5rem)}
+  .reading{grid-column:2;grid-row:1}.replies{grid-column:2;grid-row:2}
+  /* The chat stays in view while you write. */
+  .thread{grid-column:1;grid-row:1/3;align-self:start;position:sticky;top:1rem;max-height:calc(100dvh - 2rem);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  .jump{display:none}
+}
+@media (min-width:52rem) and (max-height:34rem){.thread{position:static;max-height:none}}
+@media (min-width:60rem) and (min-height:34.01rem){.compose{padding-top:1.5rem}.intro{padding-top:1rem}#chatText{min-height:12rem}}
+@media (min-width:100rem){html{font-size:112.5%}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media (forced-colors:active){mark{forced-color-adjust:none;color:#000}.chips input:checked+span{outline:3px solid}.track{border-color:CanvasText}}

@@ -11,13 +11,14 @@ The maintained product vision is in [`PRODUCT_VISION.md`](PRODUCT_VISION.md). Cu
 - See the emotion in each message, by speaker, with the exact words that show it and how sure the reading is (stated, strong or possible).
 - See when wording is denied ("I'm not angry"), about someone else, possibly sarcastic, or simply unreadable ("fine.").
 - Requests for space, threats and self-harm wording take priority over the chosen goal and reply style.
+- Get one thing to do and one thing to avoid before you answer.
 - Review alternative interpretations and three editable reply suggestions.
 - Everything above works on the device with no API key. Server-side AI is optional.
 
 ## How the emotion reading works
 1. `emotion-engine.js` splits the chat into speakers, then checks stated feelings, negation, set phrases (including some Nigerian Pidgin), emoji, sarcasm, limits and safety wording.
 2. `emotion-model.js` is a small text classifier trained on [GoEmotions](https://github.com/google-research/google-research/tree/master/goemotions) (Demszky et al., 2020, CC BY 4.0): 58,000 English Reddit comments labelled by people. It runs in the browser (about 450 KB compressed) and loads only when needed.
-3. `coach.js` turns the findings into a summary, alternative readings and replies.
+3. `coach.js` turns the findings into a summary, advice, alternative readings and replies.
 4. In AI mode the provider must quote the message for every emotion. The server removes any claim whose quote is not in that message. A provider can raise a safety or limit alert, but cannot cancel one found on the device. If AI fails, the on-device reading is shown and labelled.
 
 ### Measured accuracy

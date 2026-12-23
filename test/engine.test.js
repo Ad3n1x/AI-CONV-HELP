@@ -132,3 +132,8 @@ test("a thought split over several bubbles is read as one turn", () => {
 test("OCR bars are read back as the word I", () => {
   assert.equal(engine.fixOCR("| am sad, | know. |'m sorry | a|b"), "I am sad, I know. I'm sorry I a|b");
 });
+
+test("reading in slices gives exactly the same result", async () => {
+  const chat = Array.from({ length: 60 }, (_, i) => (i % 2 ? "You: thanks, that means a lot " : "Ada: I'm just disappointed, honestly ") + i).join("\n");
+  for (const self of ["", "Ada"]) assert.deepEqual(await engine.analyzeInSlices(chat, { self }), engine.analyze(chat, { self }));
+});

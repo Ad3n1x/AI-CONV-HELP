@@ -518,10 +518,20 @@
   const WEIGHT = { stated: 3, strong: 2, possible: 1 };
   const mood = (m) => m.emotions.reduce((s, e) => s + (e.past ? 0 : e.polarity === "positive" ? 1 : e.polarity === "negative" ? -1 : 0) * WEIGHT[e.tier], 0);
 
-  function analyze(text, { self = "" } = {}) {
+  // The same reading as analyze(), in slices of about 30 ms, so a long chat never freezes the page.
+  async function analyzeInSlices(text, options = {}) {
+    const reads = [], now = () => (typeof performance === "object" ? performance : Date).now();
+    let since = now();
+    for (const m of parse(text).messages) {
+      reads.push(readMessage(m.text));
+      if (now() - since > 30) { await (typeof scheduler === "object" && scheduler.yield ? scheduler.yield() : new Promise((resolve) => setTimeout(resolve))); since = now(); }
+    }
+    return analyze(text, { ...options, reads });
+  }
+  function analyze(text, { self = "", reads = null } = {}) {
     const { messages, names, selfKnown } = parse(text);
     const mine = (n) => !!n && (selfKnown ? SELF.test(n) : !!self && n.toLowerCase() === self.toLowerCase());
-    const read = messages.map((m, i) => ({ i, speaker: m.speaker, mine: mine(m.speaker), who: mine(m.speaker) ? "You" : /^(?:them|they|recipient)$/i.test(m.speaker || "") ? "Them" : m.speaker || "", ...readMessage(m.text) }));
+    const read = messages.map((m, i) => ({ i, speaker: m.speaker, mine: mine(m.speaker), who: mine(m.speaker) ? "You" : /^(?:them|they|recipient)$/i.test(m.speaker || "") ? "Them" : m.speaker || "", ...(reads ? reads[i] : readMessage(m.text)) }));
     const others = read.filter((m) => !m.mine), focus = others.length ? others : [];
     const latest = focus[focus.length - 1] || null;
     const tally = new Map();
@@ -587,5 +597,5 @@
     return [...x, ...y].join("\n").trim();
   }
 
-  return { analyze, joinScreens, readMessage, parse, score, labelBubbles, fixOCR, rules: { PHRASES, EMOJI, STATED }, tokenize, features, polarity, LABEL, hasModel: () => !!model() };
+  return { analyze, analyzeInSlices, joinScreens, readMessage, parse, score, labelBubbles, fixOCR, rules: { PHRASES, EMOJI, STATED }, tokenize, features, polarity, LABEL, hasModel: () => !!model() };
 });

@@ -29,7 +29,7 @@
   <main id="main">
     <section id="compose" class="compose" aria-labelledby="composeTitle">
       <div class="intro">
-        <h1 id="composeTitle">What did they mean by that?</h1>
+        <h1 id="composeTitle" tabindex="-1">What did they mean by that?</h1>
         <p class="lede">Paste the chat. Cuewise marks the words that carry emotion, says how sure it is, and helps you write back.</p>
       </div>
 
@@ -107,6 +107,7 @@
         <section class="reading" id="reading">
           <h2 id="readTitle" tabindex="-1"></h2>
           <p id="readText" class="lede"></p>
+          <dl id="advice" class="advice"><div><dt>Do</dt><dd id="adviceDo"></dd></div><div><dt>Avoid</dt><dd id="adviceAvoid"></dd></div></dl>
           <details class="fold"><summary>Other ways to read it</summary><dl id="alternatives"></dl></details>
           <details class="fold"><summary>What the text can't tell you</summary><ul id="unknowns"></ul></details>
         </section>
@@ -123,8 +124,8 @@
           </div>
         </section>
 
-        <section class="replies" aria-labelledby="repliesTitle">
-          <h2 id="repliesTitle">Write back</h2>
+        <section class="replies" id="replies" aria-labelledby="repliesTitle">
+          <h2 id="repliesTitle" tabindex="-1">Write back</h2>
           <div id="replyControls" class="pair">
             <div class="field"><label for="goal2">I want to</label><select id="goal2"></select></div>
             <div class="field"><label for="tone2">Tone</label><select id="tone2"></select></div>
@@ -142,6 +143,7 @@
     <p>No account. Nothing you paste is saved by this app.</p>
   </footer>
 
+  <button id="jumpBtn" class="btn primary jump" type="button">Write back<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6"/></svg></button>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="emotion-engine.js"></script>
   <script src="coach.js"></script>
