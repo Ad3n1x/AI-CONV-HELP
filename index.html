@@ -2,126 +2,150 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#24213c">
-  <meta property="og:title" content="Cuewise — thoughtful conversation coaching">
-  <meta property="og:description" content="Understand the words, explore possible meanings, and find a reply that sounds like you.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Cuewise: read the emotion in a chat</title>
+  <meta name="description" content="Paste a chat. Cuewise marks the words that carry emotion, says how sure it is, and helps you write back.">
+  <meta name="theme-color" content="#eef1ee" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1613" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta property="og:title" content="Cuewise: read the emotion in a chat">
+  <meta property="og:description" content="Marks the words that carry emotion, says how sure it is, and helps you write back.">
   <meta property="og:type" content="website">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='13' fill='%2324213c'/%3E%3Cpath d='M8 10a5 5 0 0 1 5-5h14a5 5 0 0 1 5 5v11a5 5 0 0 1-5 5h-8l-7 5v-7a5 5 0 0 1-4-5z' fill='none' stroke='white' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='m24 10 1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z' fill='%23c6bdff'/%3E%3C/svg%3E">
-  <meta name="description" content="Understand confusing conversations and draft thoughtful replies. Private, practical conversation coaching.">
-  <title>Cuewise — AD3N1X</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%230d5c46'/%3E%3Cpath d='M9 10h22v15H18l-6 5v-5H9z' fill='%23fff'/%3E%3Cpath d='M13 18.5h12' stroke='%23ffc9b8' stroke-width='5'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/atkinson-hyperlegible-next-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
-  <div class="app-shell">
-    <header class="topbar">
-      <a class="brand" href="#" aria-label="Cuewise home">
-        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40" role="img" aria-label=""><path d="M9 10.5A5.5 5.5 0 0 1 14.5 5h11A5.5 5.5 0 0 1 31 10.5v9a5.5 5.5 0 0 1-5.5 5.5h-7l-6.5 5v-5.5A5.5 5.5 0 0 1 9 19.5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="m24 11 1.2 3.2 3.3 1.3-3.3 1.2-1.2 3.3-1.3-3.3-3.2-1.2 3.2-1.3z" fill="#c6bdff"/><circle cx="14.5" cy="16" r="1.2" fill="#c6bdff"/></svg></span>
-        <span><strong>Cuewise</strong><small>by AD3N1X</small></span>
-      </a>
-      <div class="topbar-actions">
-        <span class="privacy-pill"><span class="privacy-dot"></span> No account · no chat history</span>
-        <button class="btn btn-quiet btn-small" id="clearBtn" type="button">New analysis</button>
+<body data-view="compose">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <a class="brand" href="./">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="var(--accent)"/><path d="M9 10h22v15H18l-6 5v-5H9z" fill="var(--on-accent)"/><path d="M13 18.5h12" stroke="var(--neg)" stroke-width="5"/></svg>
+      <span>Cuewise <small>by AD3N1X</small></span>
+    </a>
+    <button id="newBtn" class="btn quiet only-result" type="button">New chat</button>
+  </header>
+
+  <main id="main">
+    <section id="compose" class="compose" aria-labelledby="composeTitle">
+      <div class="intro">
+        <h1 id="composeTitle">What did they mean by that?</h1>
+        <p class="lede">Paste the chat. Cuewise marks the words that carry emotion, says how sure it is, and helps you write back.</p>
       </div>
-    </header>
 
-    <main>
-      <section class="hero">
-        <div class="eyebrow"><span class="eyebrow-line"></span> YOUR PERSONAL CONVERSATION COACH</div>
-        <h1>Less overthinking.<br><span>More thoughtful replies.</span></h1>
-        <p class="hero-copy">Bring the conversation that has you stuck. Get a grounded read of the words, consider a few possible meanings, and find a reply that still sounds like you.</p>
-        <div class="hero-points"><span>💬 Understand the message</span><span>🧭 Explore possible meanings</span><span>✍️ Find your words</span></div>
-      </section>
-
-      <section class="workspace" aria-label="Conversation analysis workspace">
-        <div class="input-column">
-          <div class="section-heading"><div><span class="step-label">STEP 01</span><h2>Bring the conversation</h2></div><span class="optional-label">Private by design</span></div>
-          <div class="input-card">
-            <div class="input-tabs" role="tablist" aria-label="Input method">
-              <button class="tab active" id="textTab" role="tab" aria-selected="true" type="button">Paste text</button>
-              <button class="tab" id="imageTab" role="tab" aria-selected="false" type="button">Upload screenshot</button>
-            </div>
-            <div id="textPane" class="input-pane">
-              <label class="field-label" for="conversationText">Conversation or the message you're unsure about</label>
-              <textarea id="conversationText" rows="8" placeholder="Paste the relevant messages here…&#10;&#10;You: Hey, are we still on for tomorrow?&#10;Them: I'll let you know."></textarea>
-              <div class="textarea-meta"><span id="charCount">0 characters</span><button id="sampleBtn" class="text-button" type="button">Try a sample ↗</button><span>Remove names if needed</span></div>
-            </div>
-            <div id="imagePane" class="input-pane hidden">
-              <label class="field-label" for="screenshotInput">Chat screenshot</label>
-              <label class="dropzone" id="dropzone" for="screenshotInput">
-                <span class="upload-icon">↑</span><strong>Choose an image or drop it here</strong><span>PNG, JPG or WEBP · processed in your browser</span>
-              </label>
-              <input id="screenshotInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
-              <div id="imagePreviewWrap" class="image-preview-wrap hidden"><img id="imagePreview" alt="Selected screenshot preview"><button type="button" id="removeImageBtn" class="btn btn-quiet btn-small">Remove image</button></div>
-              <p class="helper-note" id="ocrStatus">Text extraction uses an OCR library loaded when needed. The first load may require internet access.</p>
-            </div>
-            <div class="context-grid">
-              <div class="field"><label class="field-label" for="relationship">Your relationship</label><select id="relationship"><option value="friend">Friend</option><option value="dating">Someone I'm dating / interested in</option><option value="partner">Partner</option><option value="work">Work or school</option><option value="family">Family</option><option value="other">Other / not sure</option></select></div>
-              <div class="field"><label class="field-label" for="goal">What do you want to do?</label><select id="goal"><option value="continue">Keep the conversation going</option><option value="clarify">Understand what they meant</option><option value="support">Show support or empathy</option><option value="boundary">Set a respectful boundary</option><option value="apologize">Apologize or repair tension</option><option value="direct">Be clear and direct</option><option value="end">End the conversation politely</option></select></div>
-              <div class="field"><label class="field-label" for="tone">Reply style</label><select id="tone"><option value="natural">Natural and genuine</option><option value="warm">Warm and thoughtful</option><option value="playful">Light and playful</option><option value="confident">Calm and confident</option><option value="brief">Short and low-pressure</option><option value="formal">Polite and professional</option></select></div>
-              <div class="field"><label class="field-label" for="context">Anything else? <span class="muted">(optional)</span></label><input id="context" type="text" maxlength="240" placeholder="e.g. We had a disagreement yesterday"></div>
-            </div>
-            <label class="ai-consent"><input id="aiConsent" type="checkbox"><span><strong>Use AI-powered analysis</strong><small>Get a more detailed interpretation and tailored replies. When enabled, your conversation and selected context are sent securely to the configured AI provider. Leave off to use basic on-device analysis.</small></span><span class="ai-mode-tag">OPTIONAL</span></label>
-            <button id="analyzeBtn" class="btn btn-primary btn-full" type="button"><span>Analyse conversation</span><span aria-hidden="true">↗</span></button>
-            <p class="microcopy">No account. No automatic sending. The app does not save your conversation text.</p>
+      <form id="form" class="composer" novalidate>
+        <div class="field">
+          <div class="labelrow"><label for="chatText">Your chat</label><button id="sampleBtn" class="btn plain" type="button">Try an example</button></div>
+          <textarea id="chatText" rows="4" aria-describedby="chatHint" placeholder="You: Are we still on for tomorrow?&#10;Them: I'll let you know."></textarea>
+          <p id="chatHint" class="hint">Paste it from any app, or use a screenshot.</p>
+          <div class="tools">
+            <button id="shotBtn" class="btn quiet" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm0 9 4.5-4.5 4 4L15 13l5 4.5M15.5 9.5h.01"/></svg>Add screenshots</button>
+            <input id="shotInput" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
           </div>
-          <div class="honesty-note"><span class="note-icon">i</span><p><strong>A grounded read, not mind-reading.</strong> Text alone can't prove someone's feelings or intentions. AI mode is optional; when enabled, your excerpt is sent to the configured AI provider. If no API is deployed, the app uses local heuristics instead.</p></div>
+          <p id="shotStatus" class="status" role="status"></p>
         </div>
 
-        <div class="results-column">
-          <div class="section-heading"><div><span class="step-label">STEP 02</span><h2>Make sense of it</h2></div><span class="result-state" id="resultState">WAITING FOR TEXT</span></div>
-          <div class="empty-state" id="emptyState">
-            <div class="empty-art"><span class="art-bubble bubble-one">…</span><span class="art-bubble bubble-two">↗</span><div class="art-orbit"></div><div class="art-center" aria-label="Cuewise"><svg viewBox="0 0 40 40" role="img" aria-hidden="true"><path d="M8 10a5 5 0 0 1 5-5h14a5 5 0 0 1 5 5v11a5 5 0 0 1-5 5h-8l-7 5v-7a5 5 0 0 1-4-5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="m24 10 1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z" fill="#c6bdff"/></svg></div></div>
-            <h3>Your next move starts here.</h3>
-            <p>Add a conversation on the left. We'll help you separate what's actually written from what you're guessing, then build reply options around your goal.</p>
-            <div class="empty-checklist"><span><b>✓</b> Spot wording and tone clues</span><span><b>✓</b> Consider more than one interpretation</span><span><b>✓</b> Draft replies you can edit</span></div>
+        <fieldset id="selfField" class="chips" hidden>
+          <legend>Which one is you?</legend>
+          <div id="selfChoices" class="row"></div>
+        </fieldset>
+
+        <fieldset class="chips">
+          <legend>What do you want to do?</legend>
+          <div class="row">
+            <label><input type="radio" name="goal" value="continue" checked><span>Keep it going</span></label>
+            <label><input type="radio" name="goal" value="clarify"><span>Ask what they meant</span></label>
+            <label><input type="radio" name="goal" value="support"><span>Show support</span></label>
+            <label><input type="radio" name="goal" value="apologize"><span>Apologise</span></label>
+            <label><input type="radio" name="goal" value="direct"><span>Be direct</span></label>
+            <label><input type="radio" name="goal" value="boundary"><span>Set a limit</span></label>
+            <label><input type="radio" name="goal" value="end"><span>End it politely</span></label>
           </div>
-          <div id="results" class="results hidden" aria-live="polite">
-            <article class="result-card">
-              <div class="card-kicker">THE TEXT ITSELF</div><h3 id="summaryTitle">What stands out</h3><p id="summaryText"></p>
-              <div class="signal-row" id="signalRow"></div>
-            </article>
-            <article class="result-card">
-              <div class="card-kicker">POSSIBLE READINGS</div><h3>What it could mean</h3><p class="card-subtitle">These are possibilities, not conclusions. Context matters.</p><div id="interpretations" class="interpretation-list"></div>
-            </article>
-            <article class="result-card reply-card">
-              <div class="reply-heading"><div><div class="card-kicker">STEP 03 · YOUR RESPONSE</div><h3>Choose your next move</h3></div><span class="reply-count">3 options</span></div>
-              <div id="replyOptions" class="reply-options"></div>
-              <div class="custom-reply"><label class="field-label" for="editedReply">Make it sound like you</label><textarea id="editedReply" rows="3" placeholder="Select a reply above or write your own…"></textarea><div class="reply-actions"><span id="replyStatus" class="muted">Edit freely before copying.</span><button id="copyReplyBtn" class="btn btn-primary btn-small" type="button">Copy reply ↗</button></div></div>
-            </article>
-            <p class="results-disclaimer">This is a writing aid, not a reliable way to diagnose emotions, infer attraction, or determine intent. When in doubt, respectful direct communication beats guessing.</p>
+        </fieldset>
+
+        <details class="more">
+          <summary>Add context <span id="moreNow">Friend, natural tone</span></summary>
+          <div class="pair">
+            <div class="field"><label for="relationship">Who are they?</label>
+              <select id="relationship"><option value="friend">Friend</option><option value="dating">Someone I'm dating</option><option value="partner">Partner</option><option value="work">Work or school</option><option value="family">Family</option><option value="other">Someone else</option></select></div>
+            <div class="field"><label for="tone">Reply tone</label>
+              <select id="tone"><option value="natural">Natural</option><option value="warm">Warm</option><option value="playful">Playful</option><option value="confident">Confident</option><option value="brief">Brief</option><option value="formal">Formal</option></select></div>
           </div>
+          <p class="hint">Who they are is used only by the AI reading.</p>
+          <div class="field"><label for="context">What happened before this?</label><input id="context" type="text" maxlength="240" placeholder="We argued yesterday" autocomplete="off"></div>
+        </details>
+
+        <div class="ai">
+          <label class="switch"><input id="aiConsent" type="checkbox" role="switch" aria-describedby="aiNote" disabled><span class="track" aria-hidden="true"></span><span>Add a free AI reading</span></label>
+          <p id="aiNote" class="hint">Checking whether AI is available…</p>
         </div>
-      </section>
-      <section class="bottom-strip"><div><span class="strip-mark" aria-label="Cuewise">C<span>·</span></span><p><strong>Be understood. Understand others.</strong><br><span>Helpful words, without pretending to know what's in someone's head.</span></p></div><span class="version-label">AD3N1X · EARLY ACCESS</span></section>
-    </main>
-    <section id="extractedTextScreen" class="extracted-screen hidden" role="dialog" aria-modal="true" aria-labelledby="extractedScreenTitle">
-      <div class="extracted-screen-shell">
-        <header class="extracted-screen-header">
-          <button id="backToScreenshotBtn" class="btn btn-quiet" type="button">← Back</button>
-          <span class="extracted-step">SCREENSHOT · TEXT EXTRACTION</span>
-          <span class="extracted-status"><span></span> OCR complete</span>
-        </header>
-        <div class="extracted-screen-content">
-          <div class="extracted-heading">
-            <span class="extracted-icon" aria-hidden="true">Aa</span>
-            <p class="step-label">YOUR EXTRACTED TEXT</p>
-            <h1 id="extractedScreenTitle">Review the text</h1>
-            <p>We’ve pulled the readable text out of your screenshot. Check it for mistakes and edit anything before continuing.</p>
-          </div>
-          <label class="field-label" for="extractedTextEditor">Extracted text <span class="muted">· editable</span></label>
-          <textarea id="extractedTextEditor" class="extracted-text-editor" spellcheck="true" aria-describedby="extractedCharCount"></textarea>
-          <div class="extracted-editor-footer"><span id="extractedCharCount" class="muted">0 characters extracted</span><button id="copyExtractedTextBtn" class="btn btn-quiet" type="button">Copy all text ↗</button></div>
-          <div class="extracted-next-step"><div><strong>Ready to make sense of it?</strong><p>Your reviewed text will be passed to Cuewise for analysis.</p></div><button id="continueWithExtractedTextBtn" class="btn btn-primary" type="button">Continue to analysis <span aria-hidden="true">→</span></button></div>
-          <p class="extracted-privacy-note"><span aria-hidden="true">⌁</span> Text recognition runs in your browser. Review the result before choosing to analyse it.</p>
+
+        <div class="submit">
+          <button id="readBtn" class="btn primary" type="submit">Read this chat</button>
+          <p id="whereNote" class="hint">Stays on your device.</p>
         </div>
+      </form>
+
+      <figure class="specimen" aria-label="Example of a marked-up chat">
+        <div class="bubble mine">That was one time</div>
+        <div class="bubble">I'm not angry, <mark class="neg stated">I'm just disappointed</mark>.</div>
+        <p class="caption"><b>Disappointment, stated.</b> They also say they are not angry, so Cuewise doesn't call it anger.</p>
+        <div class="bubble mine">Can we still do Saturday?</div>
+        <div class="bubble">fine.</div>
+        <p class="caption"><b>Can't tell.</b> "Fine." could mean yes or no. Cuewise says so and won't guess.</p>
+      </figure>
+    </section>
+
+    <section id="result" class="result" aria-labelledby="readTitle" hidden>
+      <div class="resultbar">
+        <button id="editBtn" class="btn quiet" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Edit chat</button>
+        <p id="reader" class="reader" role="status"></p>
+      </div>
+      <div id="notice" class="notice" role="status" hidden><p id="noticeText"></p><button id="noticeBtn" class="btn quiet" type="button" hidden></button></div>
+
+      <div class="grid">
+        <section class="reading" id="reading">
+          <h2 id="readTitle" tabindex="-1"></h2>
+          <p id="readText" class="lede"></p>
+          <details class="fold"><summary>Other ways to read it</summary><dl id="alternatives"></dl></details>
+          <details class="fold"><summary>What the text can't tell you</summary><ul id="unknowns"></ul></details>
+        </section>
+
+        <section class="thread" aria-labelledby="threadTitle">
+          <h2 id="threadTitle">The chat, marked up</h2>
+          <button id="earlierBtn" class="btn quiet" type="button" hidden></button>
+          <ol id="messages"></ol>
+          <div class="key" aria-label="How to read the marks">
+            <span><mark class="any stated">Stated</mark> they name the feeling</span>
+            <span><mark class="any strong">Strong</mark> the words clearly lean that way</span>
+            <span><mark class="any possible">Possible</mark> one fair reading; about half are right in tests</span>
+            <span>No mark means no clear emotion, which is common.</span>
+          </div>
+        </section>
+
+        <section class="replies" aria-labelledby="repliesTitle">
+          <h2 id="repliesTitle">Write back</h2>
+          <div id="replyControls" class="pair">
+            <div class="field"><label for="goal2">I want to</label><select id="goal2"></select></div>
+            <div class="field"><label for="tone2">Tone</label><select id="tone2"></select></div>
+          </div>
+          <p id="replyNote" class="hint"></p>
+          <button id="rewriteBtn" class="btn quiet" type="button" hidden>Rewrite with AI</button>
+          <ol id="replyList"></ol>
+        </section>
       </div>
     </section>
-    <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  </div>
+  </main>
+
+  <footer class="foot">
+    <p>Cuewise reads words, not minds. It can be wrong, and it can miss hints of danger, so trust your own judgement. If someone may be at risk, <a href="https://findahelpline.com" rel="noopener noreferrer" target="_blank">find a helpline</a>.</p>
+    <p>No account. Nothing you paste is saved by this app.</p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="emotion-engine.js"></script>
+  <script src="coach.js"></script>
+  <script src="privacy.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
