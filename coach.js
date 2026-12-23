@@ -95,6 +95,31 @@
     return out.slice(0, 4);
   }
 
+  /* One thing to do and one to avoid, for the moment this is. */
+  const NEXT = {
+    tension: ["Answer the thing they named before you explain yourself.", "Defending yourself first, or telling them they are overreacting."],
+    low: ["Ask one gentle question, then listen.", "Jumping to fixes or \u201cat least\u2026\u201d."],
+    loss: ["Say you are sorry, and offer something small and specific.", "Looking for a bright side."],
+    worry: ["Tell them the one thing you know for sure.", "\u201cDon't worry\u201d with nothing behind it."],
+    strain: ["Ask what is behind it before you react.", "Assuming it is about you."],
+    apology: ["Say whether you accept it, or what you still need.", "\u201cIt's fine\u201d if it is not."],
+    thanks: ["Accept it simply.", "Turning it into a bigger moment than it is."],
+    warm: ["Match their energy and add something of your own.", "Reading more into it than they wrote."],
+    open: ["Offer an easy way to say yes or no.", "Pushing for an answer straight away."],
+    unclear: ["Ask what they meant, lightly.", "Replying to the worst version of it."],
+    question: ["Answer the question first.", "Answering with another question."],
+    plain: ["Reply to what it says.", "Looking for a hidden meaning."],
+    boundary: ["Do what they asked. One short reply, or none.", "Asking why, or writing again to check."],
+    threat: ["Put your safety first and keep a copy.", "Arguing back, or meeting alone."],
+    safety: ["Ask directly if they are safe, and stay in touch.", "Promising to keep it secret, or waiting to see."],
+    none: ["Add a message from the other person.", ""]
+  };
+  function next(r) {
+    const s = situation(r);
+    if (s === "safety" && r.selfHarm.mine) return { do: "Tell one person you trust today.", avoid: "Handling this alone." };
+    return { do: NEXT[s][0], avoid: NEXT[s][1] };
+  }
+
   function unknowns(r) {
     const out = [];
     if (r.needsSelf) out.push("Which speaker is you. Go back and pick your name so the right side is read.");
@@ -180,7 +205,7 @@
   }
 
   function coach(r, { goal = "continue", tone = "natural", context = "" } = {}) {
-    return { ...summary(r), interpretations: interpretations(r, context), unknowns: unknowns(r), replies: replies(r, goal, tone), situation: situation(r), heavy: r.overall.some((e) => HEAVY.has(e.emotion)) };
+    return { ...summary(r), interpretations: interpretations(r, context), unknowns: unknowns(r), next: next(r), replies: replies(r, goal, tone), situation: situation(r), heavy: r.overall.some((e) => HEAVY.has(e.emotion)) };
   }
   return { coach, escalate, situation, TIER, LOCKED: ["boundary", "safety", "threat"] };
 });

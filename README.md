@@ -5,19 +5,20 @@ Cuewise is a responsive conversation-understanding and reply-coaching app create
 The maintained product vision is in [`PRODUCT_VISION.md`](PRODUCT_VISION.md). Cuewise is a reflection and writing aid: it must not claim to establish another person's hidden feelings, honesty, personality or intent.
 
 ## Features
-- Paste a chat, or add one or more PNG, JPG or WEBP screenshots. They are read in the browser with Tesseract.js, and overlapping ones are joined.
+- Paste a chat, or add one or more PNG, JPG or WEBP screenshots. `screenshot.js` finds the bubbles, works out who said what, drops times, ticks, quotes, keyboards and buttons, and cleans the letters before Tesseract.js reads them. All of it runs in the browser. Overlapping screenshots are joined.
 - See the chat itself marked up: solid ink for stated and strong wording, a dashed line for possible readings.
 - Choose relationship context, communication goal, and reply style.
 - See the emotion in each message, by speaker, with the exact words that show it and how sure the reading is (stated, strong or possible).
 - See when wording is denied ("I'm not angry"), about someone else, possibly sarcastic, or simply unreadable ("fine.").
 - Requests for space, threats and self-harm wording take priority over the chosen goal and reply style.
+- Get one thing to do and one thing to avoid before you answer.
 - Review alternative interpretations and three editable reply suggestions.
 - Everything above works on the device with no API key. Server-side AI is optional.
 
 ## How the emotion reading works
 1. `emotion-engine.js` splits the chat into speakers, then checks stated feelings, negation, set phrases (including some Nigerian Pidgin), emoji, sarcasm, limits and safety wording.
 2. `emotion-model.js` is a small text classifier trained on [GoEmotions](https://github.com/google-research/google-research/tree/master/goemotions) (Demszky et al., 2020, CC BY 4.0): 58,000 English Reddit comments labelled by people. It runs in the browser (about 450 KB compressed) and loads only when needed.
-3. `coach.js` turns the findings into a summary, alternative readings and replies.
+3. `coach.js` turns the findings into a summary, advice, alternative readings and replies.
 4. In AI mode the provider must quote the message for every emotion. The server removes any claim whose quote is not in that message. A provider can raise a safety or limit alert, but cannot cancel one found on the device. If AI fails, the on-device reading is shown and labelled.
 
 ### Measured accuracy
@@ -74,12 +75,34 @@ Serve the folder with a static development server. Without the `/api` routes the
 
 ## Verification status
 
-`npm run check` verifies syntax. `npm test` covers the engine, the coach, the privacy step and the API with simulated providers: failover, timeout, truncated, blocked and malformed output, and invented quotes. The web flow and screenshot reading (light, dark and iMessage-style) were checked in headless Chromium at 320, 375 and 1280 px, in light and dark mode and by keyboard, with generated images and a simulated provider. No real phone or screen reader has been used. A real provider request has not been verified. A configured provider, successful build or deployment does not prove a real production AI request has succeeded. Keep production request verification, platform-level abuse protection, spend limits, mobile/accessibility review and opt-in usefulness testing open until evidence is recorded. The per-instance in-memory throttle is best-effort and is not a durable distributed rate limiter.
+`npm run check` verifies syntax. `npm test` covers the engine, the coach, the privacy step and the API with simulated providers: failover, timeout, truncated, blocked and malformed output, and invented quotes. It also covers the screenshot reader on drawn chats. The web flow was checked in headless Chromium at 320, 375 and 1280 px, in light and dark mode and by keyboard, with generated images and a simulated provider. No real phone or screen reader has been used. A real provider request has not been verified. A configured provider, successful build or deployment does not prove a real production AI request has succeeded. Keep production request verification, platform-level abuse protection, spend limits, mobile/accessibility review and opt-in usefulness testing open until evidence is recorded. The per-instance in-memory throttle is best-effort and is not a durable distributed rate limiter.
+
+### Screenshot reading
+
+Scores from the real page in headless Chromium. "Letter-perfect" ignores emoji; "right speaker" counts missed messages as wrong.
+
+| Screenshots | Messages | Letter-perfect | Right speaker | Extra lines |
+|---|---|---|---|---|
+| 28 drawn copies of app layouts | 193 | 193 (100%) | 193 (100%) | 0 |
+| 9 real chats | 68 | 66 (97%) | 68 (100%) | 2 |
+| Real chats, set 2 (15) | 107 | 96 (90%) | 105 (98%) | 3 |
+| Real chats, set 3 (8, heavy wallpapers and memes) | 63 | 46 (73%) | 55 (87%) | 2 |
+| Real chats, set 4 (8) | 47 | 44 (94%) | 46 (98%) | 2 |
+
+Every set above was used to improve the reader, so these scores are optimistic. The fair figures are the first runs, before any tuning on that set: 75% letter-perfect on 107 messages, 67% on 63 messages (mostly heavy wallpapers and memes) and 91% on 47 messages (ordinary chats, plus 26 unwanted lines, mostly keyboard keys, since fixed). The test pictures are third-party images and are not in this repository.
+
+Known limits: English letters only (other scripts are refused with a message), busy wallpapers, tiny or heavily compressed pictures, and emoji, of which many are left as `[emoji]` for the user to fill in. Always check the text before relying on it.
+
+## Credits
+
+Emoji pictures in `emoji-sprites.webp`: Noto Emoji (Google, Apache 2.0); Twemoji (Twitter, Inc. and other contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)); Fluent Emoji (Copyright (c) Microsoft Corporation, MIT, notice in `licenses/fluent-emoji.txt`). They were resized and packed into one picture.
 
 ## Project files
 - `index.html` — interface and consent notice
 - `styles.css` — responsive design
-- `app.js` — interface logic, OCR, optional API request, and reply editing
+- `screenshot.js` — finds bubbles, speakers and emoji in a chat screenshot (runs as a web worker)
+- `emoji-sprites.webp` — small emoji pictures used to recognise emoji in screenshots
+- `app.js` — interface logic, screenshot flow, optional API request, and reply editing
 - `emotion-engine.js` — speakers, emotions, limits and safety wording
 - `emotion-model.js` — trained model (generated, do not edit)
 - `coach.js` — summary, interpretations and replies

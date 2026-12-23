@@ -334,7 +334,8 @@
   const THING_DIED = /\b(?:phone|battery|laptop|computer|charger|car|engine|app|game|pc|console|server|wi-?fi|internet|tv|chat|conversation) (?:just |has |have |is |'s )?(?:died|dead)\b/i;
 
   function readMessage(text) {
-    const norm = text.replace(/[\u2018\u2019]/g, "'");
+    // "[emoji]" is an emoji a screenshot could not settle: it says nothing about feeling.
+    const norm = text.replace(/[\u2018\u2019]/g, "'").replace(/\[emoji\]/g, "       ");
     const found = new Map(), flags = {}, muted = new Set(), denied = [], secondHand = [];
     const add = (emotion, tier, quote, basis) => {
       if (!quote) return;
@@ -405,7 +406,7 @@
     const bare = BARE.test(norm), m = model();
     let tone = null;
     if (m && !bare) {
-      const parts = segments(text).map((s) => ({ s, r: score(s.replace(COMPOUND, (c) => "\u00b7".repeat(c.length))) })).filter((x) => x.r && x.r.known);
+      const parts = segments(text).map((s) => ({ s, r: score(s.replace(/\[emoji\]/g, " ").replace(COMPOUND, (c) => "\u00b7".repeat(c.length))) })).filter((x) => x.r && x.r.known);
       for (const { s, r } of parts) {
         const T = r.toks.map((x) => x.t);
         const reversed = (i) => {
@@ -518,10 +519,20 @@
   const WEIGHT = { stated: 3, strong: 2, possible: 1 };
   const mood = (m) => m.emotions.reduce((s, e) => s + (e.past ? 0 : e.polarity === "positive" ? 1 : e.polarity === "negative" ? -1 : 0) * WEIGHT[e.tier], 0);
 
-  function analyze(text, { self = "" } = {}) {
+  // The same reading as analyze(), in slices of about 30 ms, so a long chat never freezes the page.
+  async function analyzeInSlices(text, options = {}) {
+    const reads = [], now = () => (typeof performance === "object" ? performance : Date).now();
+    let since = now();
+    for (const m of parse(text).messages) {
+      reads.push(readMessage(m.text));
+      if (now() - since > 30) { await (typeof scheduler === "object" && scheduler.yield ? scheduler.yield() : new Promise((resolve) => setTimeout(resolve))); since = now(); }
+    }
+    return analyze(text, { ...options, reads });
+  }
+  function analyze(text, { self = "", reads = null } = {}) {
     const { messages, names, selfKnown } = parse(text);
     const mine = (n) => !!n && (selfKnown ? SELF.test(n) : !!self && n.toLowerCase() === self.toLowerCase());
-    const read = messages.map((m, i) => ({ i, speaker: m.speaker, mine: mine(m.speaker), who: mine(m.speaker) ? "You" : /^(?:them|they|recipient)$/i.test(m.speaker || "") ? "Them" : m.speaker || "", ...readMessage(m.text) }));
+    const read = messages.map((m, i) => ({ i, speaker: m.speaker, mine: mine(m.speaker), who: mine(m.speaker) ? "You" : /^(?:them|they|recipient)$/i.test(m.speaker || "") ? "Them" : m.speaker || "", ...(reads ? reads[i] : readMessage(m.text)) }));
     const others = read.filter((m) => !m.mine), focus = others.length ? others : [];
     const latest = focus[focus.length - 1] || null;
     const tally = new Map();
@@ -560,26 +571,6 @@
     };
   }
 
-  /* ---------- Chat-screenshot layout: your bubbles sit right, theirs sit left ---------- */
-  // OCR reads a capital I as a bar in most chat fonts, which would hide every "I am …".
-  const fixOCR = (s) => s.replace(/(^|[\s"\u201c(])\|(?=$|[\s.,!?]|['\u2019](?:m|ll|ve|d)\b)/gm, "$1I").trim();
-  function labelBubbles(lines, width) {
-    const clean = lines.map((l) => ({ text: fixOCR(l.text), x0: l.x0, x1: l.x1, y0: l.y0, y1: l.y1 })).filter((l) => l.text && !NOISE.test(l.text));
-    const plain = clean.map((l) => l.text).join("\n");
-    if (clean.length < 2 || !width) return plain;
-    // Group lines into bubbles first: only a bubble's own left edge says which side it is on.
-    const bubbles = [];
-    for (const l of clean) {
-      const b = bubbles[bubbles.length - 1], h = l.y1 - l.y0;
-      if (b && l.y0 - b.y1 < h * 0.9 && Math.abs(l.x0 - b.x0) < width * 0.04) { b.text += " " + l.text; b.x1 = Math.max(b.x1, l.x1); b.y1 = l.y1; }
-      else bubbles.push({ ...l });
-    }
-    const left = Math.min(...bubbles.map((b) => b.x0)), right = Math.max(...bubbles.map((b) => b.x1));
-    const side = bubbles.map((b) => { const a = (b.x0 - left) / width, z = (right - b.x1) / width; return a > 0.1 && z < a ? "You" : a < 0.06 ? "Them" : null; });
-    if (side.includes(null) || !side.includes("You") || !side.includes("Them")) return plain;
-    return bubbles.map((b, i) => side[i] + ": " + b.text).join("\n");
-  }
-
   /* Screenshots of one chat usually overlap; the repeated lines are kept once. */
   function joinScreens(a, b) {
     const x = a.trim().split("\n"), y = b.trim().split("\n"), same = (p, q) => p.toLowerCase().replace(/\W+/g, "") === q.toLowerCase().replace(/\W+/g, "");
@@ -587,5 +578,5 @@
     return [...x, ...y].join("\n").trim();
   }
 
-  return { analyze, joinScreens, readMessage, parse, score, labelBubbles, fixOCR, rules: { PHRASES, EMOJI, STATED }, tokenize, features, polarity, LABEL, hasModel: () => !!model() };
+  return { analyze, analyzeInSlices, joinScreens, readMessage, parse, score, rules: { PHRASES, EMOJI, STATED }, tokenize, features, polarity, LABEL, hasModel: () => !!model() };
 });

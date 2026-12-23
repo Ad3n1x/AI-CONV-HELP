@@ -273,3 +273,39 @@ test("status names the services and what they do with text, and never the keys",
     const post = responseRecorder(); status({ method: "POST", headers: {} }, post); assert.equal(post.statusCode, 405);
   });
 });
+
+/* ---- Quality of the answer ---- */
+const reply = (...texts) => ({ ...GOOD, replies: texts.map((text, i) => ({ title: "t" + i, text, fits: "when" })) });
+
+test("a faulty answer is sent back once with the reason, and the corrected one is used", async () => {
+  const bad = reply("Sorry for [what you did]", "How can I fix it?", "Can we talk later?");
+  const a = await call((n) => gemini(n === 1 ? bad : GOOD));
+  assert.equal(a.calls.length, 2); assert.match(a.calls[1].body.contents[0].parts[0].text, /blank in brackets/); assert.equal(a.res.body.replies[0].text, "one");
+  const b = await call(() => gemini(bad)); assert.equal(b.calls.length, 2); assert.equal(b.res.statusCode, 200);
+  const c = await call((n) => n === 1 ? gemini(bad) : refuse(429)); assert.equal(c.res.statusCode, 200); assert.equal(c.res.body.replies[0].text, "Sorry for [what you did]");
+});
+
+test("each fault is recognised, and good answers are left alone", () => {
+  const base = { summaryTitle: "Let down", summaryText: "They say so.", next: { do: "", avoid: "" }, interpretations: [["a", "b"]], emotions: [{}], dropped: 0, replies: [{ text: "sorry, that was on me" }, { text: "do you still want to go?" }, { text: "call you tonight?" }] };
+  assert.equal(handler.faults(base, "chat"), "");
+  assert.match(handler.faults({ ...base, summaryText: "The user feels bad" }, "chat"), /the user/);
+  assert.match(handler.faults({ ...base, summaryText: "80% angry" }, "chat"), /percentage/); assert.equal(handler.faults({ ...base, summaryText: "The 80% matters" }, "I got 80%"), "");
+  assert.match(handler.faults({ ...base, replies: [{ text: "I am sorry about that" }, { text: "I am so sorry about that" }, { text: "x" }] }, "chat"), /nearly the same/);
+  assert.match(handler.faults({ ...base, emotions: [], dropped: 2 }, "chat"), /letter for letter/);
+  assert.equal(handler.faults({ ...base, replies: [{ text: "hi [name 1]" }, { text: "you free later?" }, { text: "call me" }] }, "ask [name 1]"), "");
+});
+
+test("a long chat is trimmed to the latest messages for Groq, and the app is told where it starts", async () => {
+  const messages = Array.from({ length: 300 }, (_, i) => ({ speaker: i % 2 ? "Them" : "You", text: "message " + i + " about the plans we made for the weekend" }));
+  const { res, calls } = await call(() => openai({ ...GOOD, messages: [{ index: 299, emotions: [{ emotion: "joy", strength: "possible", quote: "message 299", why: "" }] }] }), { env: { AI_PROVIDERS: "groq", GROQ_API_KEY: "g", GROQ_MODEL: null }, body: { messages } });
+  const sent = JSON.parse(calls[0].body.messages[1].content).messages;
+  assert.equal(res.statusCode, 200); assert.equal(sent.at(-1).index, 299); assert.ok(sent.length > 50 && sent.length < 300); assert.equal(res.body.from, sent[0].index); assert.equal(res.body.emotions[0].message, 299);
+  assert.ok(calls[0].body.max_completion_tokens >= 2500);
+});
+
+test("the model gets the rule-based hints, the goal in words, and advice comes back", async () => {
+  const { res, calls } = await call(() => gemini({ ...GOOD, do: "Say sorry", avoid: "Excuses" }), { body: { goal: "apologize", text: "You: sorry\nThem: I'm not angry, I expected better\nThem: fine" } });
+  const sent = JSON.parse(calls[0].body.contents[0].parts[0].text);
+  assert.equal(sent.messages[1].hint, "says they are not angry"); assert.match(sent.messages[2].hint, /too short/); assert.equal(sent.messages[0].hint, undefined);
+  assert.equal(sent.communication_goal, "apologise"); assert.deepEqual(res.body.next, { do: "Say sorry", avoid: "Excuses" });
+});
