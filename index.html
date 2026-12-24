@@ -3,15 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Cuewise: read the emotion in a chat</title>
-  <meta name="description" content="Paste a chat. Cuewise marks the words that carry emotion, says how sure it is, and helps you write back.">
+  <!-- head: written by scripts/build-pages.js -->
+  <title>Cuewise: what did they mean? Free chat emotion reader</title>
+  <meta name="description" content="Paste a chat or add a screenshot. Cuewise marks the words and emoji that carry emotion, says how sure it is, and helps you reply. Free, no account.">
+  <link rel="canonical" href="https://ai-conv-help.vercel.app/">
+  <meta name="robots" content="max-image-preview:large">
   <meta name="theme-color" content="#eef1ee" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1613" media="(prefers-color-scheme: dark)">
   <meta name="color-scheme" content="light dark">
-  <meta property="og:title" content="Cuewise: read the emotion in a chat">
-  <meta property="og:description" content="Marks the words that carry emotion, says how sure it is, and helps you write back.">
+  <meta property="og:site_name" content="Cuewise">
   <meta property="og:type" content="website">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%230d5c46'/%3E%3Cpath d='M9 10h22v15H18l-6 5v-5H9z' fill='%23fff'/%3E%3Cpath d='M13 18.5h12' stroke='%23ffc9b8' stroke-width='5'/%3E%3C/svg%3E">
+  <meta property="og:url" content="https://ai-conv-help.vercel.app/">
+  <meta property="og:title" content="Cuewise: what did they mean? Free chat emotion reader">
+  <meta property="og:description" content="Paste a chat or add a screenshot. Cuewise marks the words and emoji that carry emotion, says how sure it is, and helps you reply. Free, no account.">
+  <meta property="og:image" content="https://ai-conv-help.vercel.app/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A chat marked up by Cuewise: “I'm just disappointed” is highlighted as disappointment, stated.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://ai-conv-help.vercel.app/#site","url":"https://ai-conv-help.vercel.app/","name":"Cuewise","description":"Paste a chat or add a screenshot. Cuewise marks the words and emoji that carry emotion, says how sure it is, and helps you reply. Free, no account.","inLanguage":"en","publisher":{"@type":"Person","@id":"https://ai-conv-help.vercel.app/#maker","name":"AD3N1X","url":"https://github.com/Ad3n1x"}},{"@type":"WebApplication","@id":"https://ai-conv-help.vercel.app/#app","name":"Cuewise","url":"https://ai-conv-help.vercel.app/","description":"Paste a chat or add a screenshot. Cuewise marks the words and emoji that carry emotion, says how sure it is, and helps you reply. Free, no account.","applicationCategory":"CommunicationApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"offers":{"@type":"Offer","price":0,"priceCurrency":"USD"},"image":"https://ai-conv-help.vercel.app/share.png","inLanguage":"en","creator":{"@type":"Person","@id":"https://ai-conv-help.vercel.app/#maker","name":"AD3N1X","url":"https://github.com/Ad3n1x"},"sameAs":["https://github.com/Ad3n1x/AI-CONV-HELP"],"featureList":["Marks the words and emoji that carry emotion","Says how sure each reading is","Reads chat screenshots in the browser","Drafts three editable replies"]},{"@type":"FAQPage","@id":"https://ai-conv-help.vercel.app/#faq","isPartOf":{"@id":"https://ai-conv-help.vercel.app/#site"},"mainEntity":[{"@type":"Question","name":"How do I know what someone means in a text?","acceptedAnswer":{"@type":"Answer","text":"Start with the exact words, then what came before them. A named feeling is strong evidence. A bare “fine” or “k” is not: it can be plain agreement or annoyance, and only a question will settle it. Cuewise marks which is which."}},{"@type":"Question","name":"Can it read emoji?","acceptedAnswer":{"@type":"Answer","text":"Yes. It recognises every standard emoji you paste and explains the ones that carry feeling. Some go both ways, such as 😭 for tears or laughter, and it says so. See what emoji mean in a chat."}},{"@type":"Question","name":"Does it work with WhatsApp and Instagram screenshots?","acceptedAnswer":{"@type":"Answer","text":"Yes. It reads screenshots from WhatsApp, Instagram, Messenger, Telegram, Snapchat and iMessage, and works out who said what. It reads English letters only, and busy wallpapers or blurry pictures lose words, so check the text before you read it."}},{"@type":"Question","name":"How accurate is it?","acceptedAnswer":{"@type":"Answer","text":"In our tests, readings marked strong matched human raters 82% of the time, and readings marked possible about half the time. It says nothing when the words show no clear emotion. See the full results."}},{"@type":"Question","name":"Is my chat private?","acceptedAnswer":{"@type":"Answer","text":"Yes, by default. The chat and any screenshots are read in your browser and nothing is saved. If you switch on the AI reading, the chat is sent to the AI service named beside the switch, with speaker names, phone numbers, emails and links hidden first."}},{"@type":"Question","name":"Is it free?","acceptedAnswer":{"@type":"Answer","text":"Yes. There is no account and no payment, and that includes the AI reading and screenshots."}},{"@type":"Question","name":"Can it tell if someone likes me or is lying?","acceptedAnswer":{"@type":"Answer","text":"No. Text does not hold that, and any tool that claims to know is guessing. Cuewise shows what the words say, other fair ways to read them, and what you could ask."}},{"@type":"Question","name":"Which languages does it understand?","acceptedAnswer":{"@type":"Answer","text":"English, with common slang and some Nigerian Pidgin. For other languages, use the AI reading and treat the result with more care."}}]}]}</script>
+  <!-- /head -->
   <link rel="preload" href="fonts/atkinson-hyperlegible-next-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
@@ -96,6 +111,44 @@
       </figure>
     </section>
 
+    <section class="about" aria-labelledby="aboutTitle">
+      <h2 id="aboutTitle">Questions people ask</h2>
+      <div class="answers">
+        <div class="qa">
+          <h3>How do I know what someone means in a text?</h3>
+          <p>Start with the exact words, then what came before them. A named feeling is strong evidence. A bare “fine” or “k” is not: it can be plain agreement or annoyance, and only a question will settle it. Cuewise marks which is which.</p>
+        </div>
+        <div class="qa">
+          <h3>Can it read emoji?</h3>
+          <p>Yes. It recognises every standard emoji you paste and explains the ones that carry feeling. Some go both ways, such as 😭 for tears or laughter, and it says so. See <a href="/emoji-meanings">what emoji mean in a chat</a>.</p>
+        </div>
+        <div class="qa">
+          <h3>Does it work with WhatsApp and Instagram screenshots?</h3>
+          <p>Yes. It reads screenshots from WhatsApp, Instagram, Messenger, Telegram, Snapchat and iMessage, and works out who said what. It reads English letters only, and busy wallpapers or blurry pictures lose words, so check the text before you read it.</p>
+        </div>
+        <div class="qa">
+          <h3>How accurate is it?</h3>
+          <p>In our tests, readings marked strong matched human raters 82% of the time, and readings marked possible about half the time. It says nothing when the words show no clear emotion. See <a href="/how-it-works">the full results</a>.</p>
+        </div>
+        <div class="qa">
+          <h3>Is my chat private?</h3>
+          <p>Yes, by default. The chat and any screenshots are read in your browser and nothing is saved. If you switch on the AI reading, the chat is sent to the AI service named beside the switch, with speaker names, phone numbers, emails and links hidden first.</p>
+        </div>
+        <div class="qa">
+          <h3>Is it free?</h3>
+          <p>Yes. There is no account and no payment, and that includes the AI reading and screenshots.</p>
+        </div>
+        <div class="qa">
+          <h3>Can it tell if someone likes me or is lying?</h3>
+          <p>No. Text does not hold that, and any tool that claims to know is guessing. Cuewise shows what the words say, other fair ways to read them, and what you could ask.</p>
+        </div>
+        <div class="qa">
+          <h3>Which languages does it understand?</h3>
+          <p>English, with common slang and some Nigerian Pidgin. For other languages, use the AI reading and treat the result with more care.</p>
+        </div>
+      </div>
+    </section>
+
     <section id="result" class="result" aria-labelledby="readTitle" hidden>
       <div class="resultbar">
         <button id="editBtn" class="btn quiet" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Edit chat</button>
@@ -122,6 +175,7 @@
             <span><mark class="any possible">Possible</mark> one fair reading; about half are right in tests</span>
             <span>No mark means no clear emotion, which is common.</span>
           </div>
+          <div id="emojiBox" class="emoji" hidden><h3>The emoji in this chat</h3><dl id="emojiList"></dl></div>
         </section>
 
         <section class="replies" id="replies" aria-labelledby="repliesTitle">
@@ -139,12 +193,14 @@
   </main>
 
   <footer class="foot">
+    <nav aria-label="More about Cuewise"><a href="/how-it-works">How it works</a><a href="/emoji-meanings">Emoji meanings</a><a href="https://github.com/Ad3n1x/AI-CONV-HELP">Source code</a></nav>
     <p>Cuewise reads words, not minds. It can be wrong, and it can miss hints of danger, so trust your own judgement. If someone may be at risk, <a href="https://findahelpline.com" rel="noopener noreferrer" target="_blank">find a helpline</a>.</p>
     <p>No account. Nothing you paste is saved by this app.</p>
   </footer>
 
   <button id="jumpBtn" class="btn primary jump" type="button">Write back<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6"/></svg></button>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="emoji.js"></script>
   <script src="emotion-engine.js"></script>
   <script src="coach.js"></script>
   <script src="privacy.js"></script>

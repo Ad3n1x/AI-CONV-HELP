@@ -8,10 +8,10 @@
  * Runs in the browser and in Node; nothing leaves the device.
  */
 (function (root, factory) {
-  const api = factory(root);
+  const api = factory(root, typeof module === "object" && module.exports ? require("./emoji.js") : root.CuewiseEmoji);
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.CuewiseEngine = api;
-})(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
+})(typeof globalThis !== "undefined" ? globalThis : this, function (root, EMO) {
   "use strict";
 
   /* ---------- Tokens and features: keep identical to research/features.py ---------- */
@@ -225,12 +225,10 @@
     ["negative", "possible", /\bi (?:don'?t|do not) (?:really )?(?:love|like) (?:you|u|us|him|her)\b/i, "chat"],
     ["negative", "possible", /\bwhy (?:are|r|did|do|does|won'?t|don'?t|didn'?t) (?:you|u) (?:\w+ ){0,3}?(?:ignor\w*|avoid\w*|leave me|lie to|lying|not (?:reply|answer|call|text)\w*)\b/i, "chat"]
   ];
-  /* Emoji: hearts, smiles and laughter mark a warm tone, but raters disagree on which feeling. */
-  const EMOJI = [
-    ["positive", "possible", /[\u2764\u{1F60D}\u{1F970}\u{1F618}\u{1F495}-\u{1F49E}\u{1FAF6}\u{1F60A}\u{1F601}\u{1F603}\u{1F604}\u{1F973}\u{1F600}]/u],
-    ["positive", "possible", /[\u{1F602}\u{1F923}\u{1F606}]/u], ["anger", "possible", /[\u{1F620}\u{1F621}\u{1F92C}]/u],
-    ["sadness", "possible", /[\u{1F622}\u{1F494}\u{1F61E}\u{1F614}\u{1F97A}\u{2639}]/u], ["negative", "possible", /[\u{1F644}\u{1F612}\u{1F624}\u{1F922}\u{1F92E}]/u]
-  ];
+  /* Emoji: emoji.js says what each is used for. These settle the ones that go both ways ("I'm dead" with a skull, "I miss you" with a sob). */
+  const LAUGHING = /\b(?:lol\w*|lm+f?ao+|rofl|(?:ha){2,}h?|(?:he){2,}|dead|dying|died|funny|hilarious|joke|joking|laugh\w*|crack\w* me up|i can'?t(?= even|\s*$|\s*[.!]))\b/i;
+  const HURTING = /\b(?:miss(?:ed|ing)?|sad\w*|cry(?:ing)?|cried|hurt\w*|sorry|lost|pain\w*|alone|lonely|heart ?br\w+|grief|funeral|passed away|died|worst|failed|sick|hospital)\b/i;
+  const LAUGH_FACE = new Set([..."\u{1F602}\u{1F923}\u{1F606}\u{1F639}"]), SAD_FACE = new Set([..."\u{1F622}\u{1F494}\u{1F614}\u{1F61E}\u{1F63F}"]), LIGHT = new Set([..."\u{1F602}\u{1F923}\u{1F606}\u{1F639}\u{1F609}\u{1F61C}\u{1F61D}\u{1F61B}\u{1F92A}\u{1F618}"]);
 
   const BOUNDARY = [
     /\bleave me (?:alone|be)\b|^\s*(?:please |pls |just )*leave me[.! ]*$/i, /\b(?:i|we) (?:just |really |do )?need (?:some |a little |a bit of |my |more )?(?:space(?! (?:in|on|for|at) )|time apart|time alone|time to myself|a break from (?:this|you|us))\b/i,
@@ -398,12 +396,24 @@
     });
     const declined = /\bno,? (?:thanks|thank you)\b/i.test(norm);
     if (declined) { found.delete("gratitude"); muted.add("gratitude"); }
-    EMOJI.forEach(([e, tier, re]) => { const m = norm.match(re); if (m) add(e, tier, m[0], "emoji"); });
-    if (/\u{1F62D}/u.test(text)) flags.unclear = { quote: "\u{1F62D}", why: "This emoji is used both for real tears and for laughing hard." };
-    if (/[\u{1F643}\u{1F480}]/u.test(text)) flags.unclear = { quote: text.match(/[\u{1F643}\u{1F480}]/u)[0], why: "This emoji is often ironic, so the words beside it may not be literal." };
+    const icons = EMO.find(norm), words = icons.length ? EMO.words(norm) : norm, wordless = icons.length > 0 && !/[\p{L}\p{N}]/u.test(words), curt = icons.length > 0 && (wordless || BARE.test(words));
+    // The same emoji sent several times in a row is quoted as one.
+    const run = (e) => { let end = e.index + e.char.length; while (norm.startsWith(e.char, end)) end += e.char.length; return norm.slice(e.index, end); };
+    const has = (set) => icons.some((e) => set.has(e.key));
+    const seen = new Set(); // once each
+    for (const e of icons) {
+      if (seen.has(e.key)) continue; seen.add(e.key);
+      const feeling = wordless ? e.alone : e.tone;
+      if (e.always) {
+        const laughs = LAUGHING.test(words) || has(LAUGH_FACE), hurts = e.key !== "\u{1F643}" && (HURTING.test(words) || has(SAD_FACE));
+        if (e.key !== "\u{1F643}" && laughs !== hurts) { add(laughs ? "amusement" : "sadness", "possible", run(e), "emoji"); continue; }
+        flags.unclear = { quote: run(e), why: e.why };
+      } else if (feeling) { if (!(e.key === "\u{1F64F}" && (found.has("remorse") || /\b(?:please|pls|plz|abeg|beg|stop)\b/i.test(words))) && !muted.has(feeling)) add(feeling, "possible", run(e), "emoji"); }
+      else if (curt && e.why && !flags.unclear) flags.unclear = { quote: run(e), why: e.why };
+    }
 
     // 3. Trained model, only above calibrated cut-offs.
-    const bare = BARE.test(norm), m = model();
+    const bare = curt || BARE.test(words), m = model(); // emoji with no words: the emoji table knows more than a model trained on sentences
     let tone = null;
     if (m && !bare) {
       const parts = segments(text).map((s) => ({ s, r: score(s.replace(/\[emoji\]/g, " ").replace(COMPOUND, (c) => "\u00b7".repeat(c.length))) })).filter((x) => x.r && x.r.known);
@@ -443,7 +453,9 @@
       for (const [e, v] of found) if (v.polarity === "positive" && v.tier !== "stated") { if (irony) found.delete(e); else v.tier = "possible"; }
       if (tone && tone.emotion === "positive") tone = null;
     }
-    if (LOADED.test(norm)) flags.unclear = { quote: text.trim(), why: "A one-word reply like this can be plain agreement or a sign that something is off. The words alone cannot settle it." };
+    // "Ok" with a warm emoji is not cold.
+    if (has(new Set(["\u{1F643}"]))) for (const v of found.values()) if (v.polarity === "positive" && v.tier === "strong") v.tier = "possible";
+    if (LOADED.test(words) && !wordless && !icons.some((e) => e.tone === "positive" && e.key !== "\u{1F44D}")) flags.unclear = { quote: text.trim(), why: "A one-word reply like this can be plain agreement or a sign that something is off. The words alone cannot settle it." };
     const hint = hit(HINT);
     if (hint) { tone = null; for (const [e, v] of found) if (v.basis === "trained model" && v.tier === "possible") found.delete(e); }
     if (hint && !flags.unclear && !found.size) flags.unclear = { quote: hint, why: "This phrase often signals that something is on their mind, but the words do not say what it is." };
@@ -458,6 +470,12 @@
     flags.question = /\?/.test(text);
     if (flags.boundary || flags.selfHarm || flags.threat) for (const [e, v] of found) if (v.polarity === "positive" && v.tier === "possible") found.delete(e);
     if (flags.boundary) found.delete("curiosity");
+
+    // "You're so annoying" with a laughing face or a wink is often teasing, but not always: say so and settle nothing.
+    if (!flags.unclear && !flags.boundary && !flags.selfHarm && !flags.threat && has(LIGHT) && ((tone && tone.emotion === "negative") || [...found.values()].some((v) => v.polarity === "negative" && v.basis !== "emoji"))) {
+      const e = icons.find((x) => LIGHT.has(x.key)); for (const [k, v] of found) if (v.basis === "emoji" && v.polarity === "positive") found.delete(k);
+      flags.unclear = { quote: run(e), why: "The words are negative but this emoji is light, so it may be teasing. Some people also use it to soften something they mean." };
+    }
 
     // "I'll let you know" is an open answer, not a cheerful one.
     if (flags.noncommittal && tone && tone.emotion === "positive") tone = null;
@@ -481,14 +499,14 @@
       emotions.unshift({ emotion: tone.emotion, label: LABEL[tone.emotion], tier: "possible", quote: tone.quote, basis: "trained model", polarity: tone.emotion });
       emotions = emotions.slice(0, 3);
     }
-    return { text, emotions, denied, secondHand, flags, bare };
+    return { text, emotions, denied, secondHand, flags, bare: BARE.test(words), icons: icons.map(({ char, key, name, use }) => ({ char, key, name, use })) };
   }
 
   /* ---------- Who said what ---------- */
   const SELF = /^(?:you|me|i|myself|sender)$/i;
   const KNOWN = /^(?:you|me|i|myself|them|they|him|her|he|she|sender|recipient|boss|mum|mom|dad|bro|sis|friend|babe|ex)$/i;
   const STAMP = /^\u200e?\[?\d{1,4}[\/.\-]\d{1,2}[\/.\-]\d{1,4},?\s+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?\s*(?:[ap]\.?\s?m\.?)?\]?\s*(?:[-\u2013]\s*)?/i;
-  const SPEAKER = /^\s*([\p{L}+][\p{L}\p{N} ._'()+\-]{0,30}?)\s*:(?!\/\/)\s*(\S.*)?$/u;
+  const SPEAKER = /^[\s~]*((?=.{0,12}[\p{L}+])[\p{L}+\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}][\p{L}\p{N} ._'()+\-\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\u200d\ufe0f]{0,30}?)\s*:(?!\/\/)\s*(\S.*)?$/u;
   const NOT_NAMES = /^(?:note|ps|p\.s|edit|update|re|fwd|subject|date|time|warning|tip|example|question|answer|https?|link|reminder|plan|address|location|price|total)$/i;
   const NOISE = /^(?:\d{1,2}:\d{2}\s*(?:[ap]m)?|today|yesterday|delivered|read|seen|typing\.*|online|<media omitted>|messages? (?:to this chat|and calls).*)$/i;
 
@@ -578,5 +596,5 @@
     return [...x, ...y].join("\n").trim();
   }
 
-  return { analyze, analyzeInSlices, joinScreens, readMessage, parse, score, rules: { PHRASES, EMOJI, STATED }, tokenize, features, polarity, LABEL, hasModel: () => !!model() };
+  return { analyze, analyzeInSlices, joinScreens, readMessage, parse, score, rules: { PHRASES, STATED }, tokenize, features, polarity, LABEL, hasModel: () => !!model() };
 });

@@ -79,19 +79,15 @@
 
   /* screenshot.js (a worker) finds the bubbles and emoji, Tesseract (another worker) reads the letters. Both run in this browser. */
   const canvasOf = (w, h) => { const c = make("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d", { willReadFrequently: true })]; };
-  async function pixels(src, limit = Infinity) {
-    const img = await new Promise((resolve) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => resolve(null); i.src = src; });
+  async function pixels(file, limit) {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((resolve) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => resolve(null); i.src = url; });
+    URL.revokeObjectURL(url);
     if (!img || !img.naturalWidth) return null;
     const k = Math.min(1, Math.sqrt(limit / (img.naturalWidth * img.naturalHeight))), w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k)), [, ctx] = canvasOf(w, h);
-    ctx.fillStyle = "#fff"; if (limit < Infinity) ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
     ctx.drawImage(img, 0, 0, w, h);
     const { data } = ctx.getImageData(0, 0, w, h); return { data, width: w, height: h };
-  }
-  function ownEmoji({ cell, across, order }) {
-    const [c, ctx] = canvasOf(cell * across, cell * Math.ceil(order.length / across));
-    ctx.font = Math.round(cell * 0.72) + "px 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    order.forEach((e, i) => ctx.fillText(e, (i % across + 0.5) * cell, (Math.floor(i / across) + 0.54) * cell));
-    const { data } = ctx.getImageData(0, 0, c.width, c.height); return { data, width: c.width, height: c.height };
   }
   let ocr = null, screens = null, onProgress = null;
   const NO_READER = "The screenshot reader could not load. Check your connection, or paste the text instead.";
@@ -116,7 +112,7 @@
     return (result.data.words || []).map((w) => ({ text: w.text, confidence: w.confidence, ...w.bbox }));
   }
   async function extractText(file, label) {
-    const url = URL.createObjectURL(file), img = await pixels(url, 16e6); URL.revokeObjectURL(url);
+    const img = await pixels(file, 16e6);
     if (!img) throw new Error("This image could not be opened. Try a PNG or JPG screenshot.");
     onProgress = (p) => status(label + " " + Math.round(p * 100) + "%");
     screens = screens || new Worker("screenshot.js");
@@ -127,7 +123,7 @@
         if (m.type === "done") return resolve(m);
         if (m.type === "failed") return stop(new Error(m.error === NO_READER ? NO_READER : "This screenshot could not be read. Paste the text instead."));
         const reply = { type: "answer", id: m.id };
-        try { if (m.type === "page") reply.value = await recognise(m); else { const sprite = await pixels(m.sprite); reply.value = sprite && { sprite, own: ownEmoji(m.own) }; } }
+        try { reply.value = await recognise(m); }
         catch (e) { reply.error = e.message || "failed"; }
         if (screens) screens.postMessage(reply);
       };
@@ -292,6 +288,11 @@
     const all = read.messages, shown = state.showAll || all.length <= LONG ? all : all.slice(-LONG);
     // Bubbles arrive in reading order; only the last ten are staggered, so a long chat is not a long wait.
     $("messages").replaceChildren(...shown.map((m, i) => { const li = row(m, alerts); li.style.setProperty("--i", Math.max(0, Math.min(i, i - shown.length + 10))); return li; }));
+    // Most used first; the ones that carry feeling before plain objects.
+    const icons = new Map(); for (const m of all) for (const e of m.icons || []) { const x = icons.get(e.key) || { ...e, n: 0 }; x.n++; icons.set(e.key, x); }
+    const list = [...icons.values()].sort((a, b) => !!b.use - !!a.use || b.n - a.n).slice(0, 12);
+    $("emojiBox").hidden = !list.length;
+    $("emojiList").replaceChildren(...list.map((e) => { const d = make("div"), t = make("dt"), g = make("span", "glyph", e.char); g.setAttribute("aria-hidden", "true"); t.append(g, make("span", "", e.name[0].toUpperCase() + e.name.slice(1))); d.append(t, make("dd", "", e.use || "Usually just the thing itself.")); return d; }));
     $("earlierBtn").hidden = shown.length === all.length; $("earlierBtn").textContent = "Show " + (all.length - shown.length) + " earlier messages";
     if (!keepReplies) renderReplies(data);
   }

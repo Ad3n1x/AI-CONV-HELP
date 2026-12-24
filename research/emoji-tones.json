@@ -1,0 +1,728 @@
+{
+ "source": "GoEmotions (Demszky et al., 2020), CC BY 4.0, filtered train + dev + test",
+ "comments": 54263,
+ "withEmojiOrTypedFace": 2262,
+ "note": "Share of comments holding the emoji that raters gave at least one positive or negative emotion label. A comment can count as both. Emoji in fewer than 10 comments are left out.",
+ "rows": [
+  {
+   "emoji": "typed 🙂",
+   "comments": 549,
+   "positive": 79,
+   "negative": 5,
+   "top": [
+    [
+     "gratitude",
+     28
+    ],
+    [
+     "admiration",
+     19
+    ],
+    [
+     "neutral",
+     16
+    ]
+   ]
+  },
+  {
+   "emoji": "typed 🙁",
+   "comments": 241,
+   "positive": 23,
+   "negative": 62,
+   "top": [
+    [
+     "sadness",
+     30
+    ],
+    [
+     "disappointment",
+     19
+    ],
+    [
+     "neutral",
+     16
+    ]
+   ]
+  },
+  {
+   "emoji": "😂",
+   "comments": 192,
+   "positive": 62,
+   "negative": 22,
+   "top": [
+    [
+     "amusement",
+     25
+    ],
+    [
+     "approval",
+     15
+    ],
+    [
+     "neutral",
+     14
+    ]
+   ]
+  },
+  {
+   "emoji": "typed 😄",
+   "comments": 140,
+   "positive": 71,
+   "negative": 11,
+   "top": [
+    [
+     "neutral",
+     19
+    ],
+    [
+     "admiration",
+     16
+    ],
+    [
+     "gratitude",
+     16
+    ]
+   ]
+  },
+  {
+   "emoji": "❤",
+   "comments": 90,
+   "positive": 86,
+   "negative": 9,
+   "top": [
+    [
+     "gratitude",
+     29
+    ],
+    [
+     "love",
+     27
+    ],
+    [
+     "admiration",
+     16
+    ]
+   ]
+  },
+  {
+   "emoji": "typed ❤",
+   "comments": 79,
+   "positive": 81,
+   "negative": 10,
+   "top": [
+    [
+     "gratitude",
+     28
+    ],
+    [
+     "love",
+     16
+    ],
+    [
+     "admiration",
+     16
+    ]
+   ]
+  },
+  {
+   "emoji": "typed 😉",
+   "comments": 76,
+   "positive": 64,
+   "negative": 12,
+   "top": [
+    [
+     "neutral",
+     24
+    ],
+    [
+     "admiration",
+     14
+    ],
+    [
+     "amusement",
+     14
+    ]
+   ]
+  },
+  {
+   "emoji": "typed 😕",
+   "comments": 72,
+   "positive": 21,
+   "negative": 49,
+   "top": [
+    [
+     "neutral",
+     35
+    ],
+    [
+     "sadness",
+     18
+    ],
+    [
+     "disappointment",
+     8
+    ]
+   ]
+  },
+  {
+   "emoji": "🤣",
+   "comments": 52,
+   "positive": 60,
+   "negative": 15,
+   "top": [
+    [
+     "amusement",
+     25
+    ],
+    [
+     "neutral",
+     21
+    ],
+    [
+     "admiration",
+     15
+    ]
+   ]
+  },
+  {
+   "emoji": "typed 😛",
+   "comments": 40,
+   "positive": 40,
+   "negative": 13,
+   "top": [
+    [
+     "neutral",
+     43
+    ],
+    [
+     "optimism",
+     13
+    ],
+    [
+     "admiration",
+     13
+    ]
+   ]
+  },
+  {
+   "emoji": "😭",
+   "comments": 36,
+   "positive": 42,
+   "negative": 50,
+   "top": [
+    [
+     "sadness",
+     33
+    ],
+    [
+     "optimism",
+     14
+    ],
+    [
+     "admiration",
+     14
+    ]
+   ]
+  },
+  {
+   "emoji": "👍",
+   "comments": 33,
+   "positive": 85,
+   "negative": 6,
+   "top": [
+    [
+     "approval",
+     36
+    ],
+    [
+     "admiration",
+     27
+    ],
+    [
+     "gratitude",
+     18
+    ]
+   ]
+  },
+  {
+   "emoji": "😊",
+   "comments": 31,
+   "positive": 87,
+   "negative": 10,
+   "top": [
+    [
+     "gratitude",
+     32
+    ],
+    [
+     "admiration",
+     23
+    ],
+    [
+     "love",
+     23
+    ]
+   ]
+  },
+  {
+   "emoji": "😍",
+   "comments": 30,
+   "positive": 77,
+   "negative": 0,
+   "top": [
+    [
+     "admiration",
+     30
+    ],
+    [
+     "love",
+     30
+    ],
+    [
+     "neutral",
+     13
+    ]
+   ]
+  },
+  {
+   "emoji": "🤔",
+   "comments": 28,
+   "positive": 25,
+   "negative": 29,
+   "top": [
+    [
+     "curiosity",
+     18
+    ],
+    [
+     "neutral",
+     18
+    ],
+    [
+     "annoyance",
+     11
+    ]
+   ]
+  },
+  {
+   "emoji": "🤷",
+   "comments": 26,
+   "positive": 46,
+   "negative": 19,
+   "top": [
+    [
+     "neutral",
+     27
+    ],
+    [
+     "approval",
+     23
+    ],
+    [
+     "amusement",
+     15
+    ]
+   ]
+  },
+  {
+   "emoji": "🙄",
+   "comments": 23,
+   "positive": 35,
+   "negative": 35,
+   "top": [
+    [
+     "neutral",
+     30
+    ],
+    [
+     "realization",
+     17
+    ],
+    [
+     "approval",
+     13
+    ]
+   ]
+  },
+  {
+   "emoji": "😢",
+   "comments": 20,
+   "positive": 35,
+   "negative": 65,
+   "top": [
+    [
+     "sadness",
+     50
+    ],
+    [
+     "admiration",
+     15
+    ],
+    [
+     "curiosity",
+     10
+    ]
+   ]
+  },
+  {
+   "emoji": "😅",
+   "comments": 18,
+   "positive": 78,
+   "negative": 11,
+   "top": [
+    [
+     "optimism",
+     33
+    ],
+    [
+     "amusement",
+     22
+    ],
+    [
+     "gratitude",
+     17
+    ]
+   ]
+  },
+  {
+   "emoji": "♥",
+   "comments": 18,
+   "positive": 83,
+   "negative": 11,
+   "top": [
+    [
+     "gratitude",
+     33
+    ],
+    [
+     "admiration",
+     28
+    ],
+    [
+     "love",
+     17
+    ]
+   ]
+  },
+  {
+   "emoji": "😎",
+   "comments": 16,
+   "positive": 81,
+   "negative": 25,
+   "top": [
+    [
+     "love",
+     25
+    ],
+    [
+     "optimism",
+     19
+    ],
+    [
+     "approval",
+     13
+    ]
+   ]
+  },
+  {
+   "emoji": "☺",
+   "comments": 16,
+   "positive": 88,
+   "negative": 6,
+   "top": [
+    [
+     "gratitude",
+     38
+    ],
+    [
+     "optimism",
+     25
+    ],
+    [
+     "approval",
+     13
+    ]
+   ]
+  },
+  {
+   "emoji": "😉",
+   "comments": 16,
+   "positive": 88,
+   "negative": 6,
+   "top": [
+    [
+     "admiration",
+     25
+    ],
+    [
+     "gratitude",
+     19
+    ],
+    [
+     "amusement",
+     19
+    ]
+   ]
+  },
+  {
+   "emoji": "👌",
+   "comments": 15,
+   "positive": 87,
+   "negative": 7,
+   "top": [
+    [
+     "admiration",
+     27
+    ],
+    [
+     "love",
+     20
+    ],
+    [
+     "amusement",
+     20
+    ]
+   ]
+  },
+  {
+   "emoji": "🙏",
+   "comments": 15,
+   "positive": 87,
+   "negative": 20,
+   "top": [
+    [
+     "gratitude",
+     60
+    ],
+    [
+     "admiration",
+     13
+    ],
+    [
+     "annoyance",
+     7
+    ]
+   ]
+  },
+  {
+   "emoji": "😔",
+   "comments": 14,
+   "positive": 21,
+   "negative": 57,
+   "top": [
+    [
+     "sadness",
+     36
+    ],
+    [
+     "disappointment",
+     21
+    ],
+    [
+     "annoyance",
+     21
+    ]
+   ]
+  },
+  {
+   "emoji": "🔥",
+   "comments": 14,
+   "positive": 57,
+   "negative": 7,
+   "top": [
+    [
+     "neutral",
+     36
+    ],
+    [
+     "admiration",
+     21
+    ],
+    [
+     "love",
+     21
+    ]
+   ]
+  },
+  {
+   "emoji": "😁",
+   "comments": 14,
+   "positive": 86,
+   "negative": 7,
+   "top": [
+    [
+     "approval",
+     29
+    ],
+    [
+     "love",
+     21
+    ],
+    [
+     "gratitude",
+     21
+    ]
+   ]
+  },
+  {
+   "emoji": "typed 😮",
+   "comments": 13,
+   "positive": 31,
+   "negative": 15,
+   "top": [
+    [
+     "neutral",
+     23
+    ],
+    [
+     "curiosity",
+     15
+    ],
+    [
+     "gratitude",
+     15
+    ]
+   ]
+  },
+  {
+   "emoji": "🤦",
+   "comments": 12,
+   "positive": 58,
+   "negative": 42,
+   "top": [
+    [
+     "love",
+     25
+    ],
+    [
+     "amusement",
+     17
+    ],
+    [
+     "sadness",
+     17
+    ]
+   ]
+  },
+  {
+   "emoji": "👏",
+   "comments": 12,
+   "positive": 75,
+   "negative": 17,
+   "top": [
+    [
+     "admiration",
+     50
+    ],
+    [
+     "approval",
+     25
+    ],
+    [
+     "neutral",
+     17
+    ]
+   ]
+  },
+  {
+   "emoji": "💕",
+   "comments": 11,
+   "positive": 100,
+   "negative": 0,
+   "top": [
+    [
+     "joy",
+     27
+    ],
+    [
+     "optimism",
+     27
+    ],
+    [
+     "caring",
+     27
+    ]
+   ]
+  },
+  {
+   "emoji": "🙃",
+   "comments": 11,
+   "positive": 18,
+   "negative": 64,
+   "top": [
+    [
+     "disapproval",
+     27
+    ],
+    [
+     "annoyance",
+     18
+    ],
+    [
+     "neutral",
+     18
+    ]
+   ]
+  },
+  {
+   "emoji": "typed 😐",
+   "comments": 10,
+   "positive": 30,
+   "negative": 50,
+   "top": [
+    [
+     "neutral",
+     30
+    ],
+    [
+     "disgust",
+     10
+    ],
+    [
+     "approval",
+     10
+    ]
+   ]
+  },
+  {
+   "emoji": "💜",
+   "comments": 10,
+   "positive": 80,
+   "negative": 0,
+   "top": [
+    [
+     "admiration",
+     60
+    ],
+    [
+     "approval",
+     30
+    ],
+    [
+     "gratitude",
+     20
+    ]
+   ]
+  },
+  {
+   "emoji": "🙌",
+   "comments": 10,
+   "positive": 80,
+   "negative": 0,
+   "top": [
+    [
+     "approval",
+     30
+    ],
+    [
+     "admiration",
+     30
+    ],
+    [
+     "neutral",
+     20
+    ]
+   ]
+  }
+ ]
+}

@@ -190,6 +190,29 @@
     }
     return boxes;
   }
+  /* A dark bubble on a dark photo can melt into it. Bubbles of one side share exactly one colour, so look for that colour with straight edges. */
+  function twins(s, boxes, back) {
+    const { data: d, width: w, height: h } = s, size = (b) => b.w * b.h, shades = [];
+    for (const b of [...boxes].sort((p, q) => size(q) - size(p))) if (b.h > 14 && b.w > w * 0.1 && b.w < w * 0.93 && !(back && apart(b.color, back.color) < 6) && !boxes.some((o) => inside(b, o)) && !shades.some((c) => apart(c, b.color) < 4)) shades.push(b.color);
+    for (const c of shades.slice(0, 3)) {
+      const same = new Uint8Array(w * h); for (let p = 0; p < w * h; p++) same[p] = Math.abs(d[p * 3] - c[0]) < 3.5 && Math.abs(d[p * 3 + 1] - c[1]) < 3.5 && Math.abs(d[p * 3 + 2] - c[2]) < 3.5 ? 1 : 0;
+      for (const n of grow(s, same, () => true).found) {
+        n.w = n.x1 - n.x0 + 3; n.h = n.y1 - n.y0 + 3; if (n.w < w * 0.15 || n.h < 16 || n.w > w * 0.93 || n.h > h * 0.6 || n.w < n.h * 0.8 || n.area < n.w * n.h * 0.35) continue;
+        const line = (from, to, at) => { let on = 0, all = 0; for (let i = Math.ceil(from); i <= to; i++) { all++; on += same[at(i)]; } return on / Math.max(1, all); };
+        // The tail makes the box a little wider than the bubble, so each side may start a few pixels in.
+        const best = (f) => Math.max(...[2, 3, 4, 6, 8].map(f)), a = n.x0 + n.w * 0.06, b = n.x1 - n.w * 0.06, t = n.y0 + n.h * 0.2, e = n.y1 - n.h * 0.2;
+        // One side may be covered, by the round button that scrolls down for example.
+        const sides = [best((i) => line(a, b, (x) => (n.y0 + i) * w + x)), best((i) => line(a, b, (x) => (n.y1 - i) * w + x)), best((i) => line(t, e, (y) => y * w + n.x0 + i)), best((i) => line(t, e, (y) => y * w + n.x1 - i))].sort((p, q) => p - q); if (sides[0] < 0.42 || sides[1] < 0.68 || sides[0] + sides[1] + sides[2] + sides[3] < 3.1) continue;
+        n.hull = 0; for (const [y, x] of n.left) n.hull += n.right.get(y) - x + 1; if (n.hull < (n.w - 2) * (n.h - 2) * 0.8) continue;
+        const met = boxes.filter((o) => meets(o, n) && !(o.w < o.h * 1.5 && o.h < w * 0.18 && size(o) < size(n) * 0.35 && !inside(o, n, 3))); n.mended = n.edged = true; n.id = -2;
+        for (const o of met) if (inside(n, o, 6) && size(o) < size(n) * 1.25) o.edged = true;
+        // Its quoted part may be there already, or loose pieces of it.
+        const short = (o) => o.w < n.w - 5 && apart(o.color, c) < 5 && inside(o, n, 12) && size(o) > size(n) * 0.8;
+        if (met.every((o) => inside(o, n, 3) || short(o)) && !met.some((o) => size(o) > size(n) * 0.8 && !short(o))) boxes = boxes.filter((o) => !met.includes(o) || (apart(o.color, c) > 4 && o.w > n.w * 0.6)).concat(n); // a box cut short at the bar of a quote gives way too
+      }
+    }
+    return boxes;
+  }
   /* A quote stuck to the top of its reply: the fill changes once, in a clear step, right across the box. */
   function split(s, b, boxes, page) {
     if (b.y1 - b.y0 < 32 || !b.left || boxes.some((o) => inside(o, b) && o.h > 12)) return [b];
@@ -280,13 +303,13 @@
       const shades = []; for (const b of [...boxes].sort((p, q) => q.w * q.h - p.w * p.h)) if (b.h > 14 && b.w > w * 0.1 && b.w < w * 0.93 && apart(b.color, ground.color) > 18 && !boxes.some((o) => inside(b, o)) && !shades.some((c) => apart(c, b.color) < 14)) shades.push(b.color);
       for (const c of shades.slice(0, 4)) boxes = fromPage(s, boxes, ground, c, noisy);
     }
-    give();
+    give(); boxes = twins(s, boxes, ground);
     boxes = boxes.flatMap((b) => split(s, b, boxes, ground));
     boxes = boxes.map((b) => square(s, b, ground, boxes.some((o) => inside(o, b) && apart(o.color, b.color) > 4)));
     // The page behind the messages: the background most boxes sit on. A sidebar or menu sits on another.
     const under = new Map();
     for (const r of boxes) {
-      const votes = new Map(), add = (x, y) => { const v = x < 0 || y < 0 || x >= w || y >= h ? -1 : id[y * w + x]; if (v >= 0 && v !== r.id) votes.set(v, (votes.get(v) || 0) + 1); };
+      const votes = new Map(), add = (x, y) => { const v = x < 0 || y < 0 || x >= w || y >= h ? -1 : id[y * w + x]; if (v >= 0 && v !== r.id && !(apart(found[v].color, r.color) < 4 && inside(found[v], r, 8))) votes.set(v, (votes.get(v) || 0) + 1); };
       for (const gap of [3, 5]) { for (let x = r.x0; x <= r.x1; x += 2) { add(x, r.y0 - gap); add(x, r.y1 + gap); } for (let y = r.y0; y <= r.y1; y += 2) { add(r.x0 - gap, y); add(r.x1 + gap, y); } }
       const best = [...votes].sort((a, b) => b[1] - a[1])[0]; r.on = best ? found[best[0]] : null;
       if (r.on) under.set(r.on, (under.get(r.on) || 0) + 1);
@@ -386,9 +409,9 @@
   function splitStamp(a, x) {
     const last = a.lines[a.lines.length - 1]; if (!last || a.kind !== "bubble") return null;
     const row = a.marks.filter((m) => !m.gone && m.y1 >= last.y0 && m.y0 <= last.y1 && !a.emoji.some((e) => m.x0 >= e.x0 - 1 && m.x1 <= e.x1 + 1 && m.y0 >= e.y0 - 1 && m.y1 <= e.y1 + 1)).sort((p, q) => p.x0 - q.x0);
-    let from = row.length; const reach = [];
+    let from = row.length; const reach = [], tick = (m) => m.h <= x * 1.8 && m.w > m.h * 0.75 && m.area < m.w * m.h * 0.45 && m.x1 > a.w - x * 5;
     row.reduce((far, m, i) => { reach[i] = far; return Math.max(far, m.x1); }, -1e9);
-    for (let i = row.length - 1; i >= 0 && row[i].h <= x * 1.2; i--) { const edge = Math.max(reach[i], ...a.emoji.filter((e) => e.x1 <= row[i].x0 + x && (e.y0 + e.y1) / 2 > last.y0 - x && (e.y0 + e.y1) / 2 < last.y1 + x).map((e) => e.x1), -1e9); if (row[i].x0 - edge >= x * 0.72 || (i === 0 && row[i].x0 > a.w * 0.3)) { from = i; if (row.length - i >= 3 && Math.max(...row.slice(i).map((m) => m.x1)) - row[i].x0 > x * 2.4) break; } }
+    for (let i = row.length - 1; i >= 0 && (row[i].h <= x * 1.2 || tick(row[i])); i--) { const edge = Math.max(reach[i], ...a.emoji.filter((e) => e.x1 <= row[i].x0 + x && (e.y0 + e.y1) / 2 > last.y0 - x && (e.y0 + e.y1) / 2 < last.y1 + x).map((e) => e.x1), -1e9); if (row[i].x0 - edge >= x * 0.72 || (i === 0 && row[i].x0 > a.w * 0.3)) { from = i; if (row.length - i >= 3 && Math.max(...row.slice(i).map((m) => m.x1)) - row[i].x0 > x * 2.4) break; } }
     const part = row.slice(from).filter((m) => m.h > 1); if (part.length < 3 || part[part.length - 1].x1 < a.w - x * 3.5) return null;
     const x0 = Math.max(0, part[0].x0 - 2), x1 = Math.min(a.w - 1, Math.max(...part.map((m) => m.x1)) + 2), y0 = Math.max(0, Math.min(...part.map((m) => m.y0)) - 2), y1 = Math.min(a.h - 1, Math.max(...part.map((m) => m.y1)) + 2);
     const w = x1 - x0 + 1, h = y1 - y0 + 1, d = new Uint8Array(w * h);
@@ -398,7 +421,8 @@
     return { kind: "stamp", of: a, X0: a.X0 + x0, Y0: a.Y0 + y0, w, h, d, strong: vals[Math.floor(vals.length * 0.9)] || a.strong, marks: [], emoji: [], lines: [{ y0: 0, y1: h - 1 }], zoom: 1.4, dx: x0, dy: y0 };
   }
   /* Emoji are dense, square and bigger than any letter. x is the height of a small letter. */
-  function takeEmoji(img, a, x) {
+  function takeEmoji(img, a, x, judge) {
+    const seen = (b) => judge(img, { x0: b.x0 + a.X0, y0: b.y0 + a.Y0, x1: b.x1 + a.X0 + 1, y1: b.y1 + a.Y0 + 1 }), sureOf = (b) => { const q = seen(b); return q.none ? 0 : q.sure; };
     const found = [], letters = a.marks.filter((m) => m.h > x * 0.7 && m.h < x * 1.6 && m.area / (m.w * m.h) < 0.75), dull = letters.filter((m) => m.vivid < m.area * 0.35), some = dull.length ? dull : letters, tall = some.filter((m) => m.h > x * 1.22), text = [0, 1, 2].map((c) => median((tall.length ? tall : some).map((m) => m.rgb[c])));
     // Not the colour of the message, and not part of a coloured line such as a name or a link.
     const odd = (m) => {
@@ -410,16 +434,42 @@
     const pure = [0, 1, 2].map((c) => median((tall.length ? tall : some).map((m) => m.core[c])));
     const before = a.raw ? marks(img, { ...a, d: a.raw }).filter((m) => { const held = a.marks.filter((n) => n.x0 >= m.x0 - 1 && n.x1 <= m.x1 + 1 && n.y0 >= m.y0 - 1 && n.y1 <= m.y1 + 1); return m.h <= x * 9 && held.length && held.reduce((t, n) => t + (apart(n.core, pure) < 50 ? n.area : 0), 0) < held.reduce((t, n) => t + n.area, 0) * 0.5 && !a.marks.some((n) => !held.includes(n) && n.x0 <= m.x1 && n.x1 >= m.x0 && n.y0 <= m.y1 && n.y1 >= m.y0); }) : [];
     if (before.length) a.marks = a.marks.filter((n) => !before.some((m) => n.x0 >= m.x0 - 1 && n.x1 <= m.x1 + 1 && n.y0 >= m.y0 - 1 && n.y1 <= m.y1 + 1)).concat(before);
+    // Small, pale or half white emoji break the rules below. The model decides on those, and it has to be sure.
+    const doubt = (m, dense) => judge && m.h >= x * 1.05 && m.h < x * 5 && m.w >= x * 0.95 && m.w < m.h * 1.8 && dense > 0.28 && m.vivid > m.area * 0.12 && sureOf(m) > SURE;
     for (const m of a.marks) {
       if (m.w <= Math.max(3, x * 0.5) && m.h >= x * 2.1) { wipe(a, m); m.gone = true; if (a.kind === "bubble" && m.x0 < x * 2.5 && m.y1 < a.h - x * 1.6) a.bar = m; continue; } // the coloured bar beside a quote or a Snapchat message
       const dense = m.area / (m.w * m.h), vivid = m.vivid / m.area > 0.35;
+      if (a.kind === "page" && m.x0 + a.X0 < img.width * 0.06 && m.w <= x && m.h >= x * 2 && m.area > m.w * m.h * 0.85 && m.vivid > m.area * 0.7) { wipe(a, m); m.gone = true; continue; } // Snapchat's thicker bar
       // On a page without bubbles anything larger than an emoji is an avatar, a picture or a button.
-      if (a.kind === "page" && (m.h > x * 3.1 || m.w > x * 40)) { if (dense > 0.3 || m.h > x * 3.1) wipe(a, m); m.gone = true; continue; }
-      if (!(m.h >= x * 1.85 && m.w >= x * 1.5 && dense > 0.42) && !(vivid && m.h >= x * 1.55 && m.w >= x * 1.4 && dense > 0.36) && !(m.h >= x * 1.3 && m.w >= x * 0.85 && dense > 0.3 && odd(m))) continue;
+      if (a.kind === "page" && (m.h > x * 3.1 || m.w > x * 40) && !(judge && m.vivid > m.area * 0.4 && m.h < x * 9 && m.w < m.h * 1.4 && m.w > m.h * 0.7 && sureOf(m) > 0.85)) { if (dense > 0.3 || m.h > x * 3.1) wipe(a, m); m.gone = true; continue; }
+      if (!(m.h >= x * 1.85 && m.w >= x * 1.5 && dense > 0.42) && !(vivid && m.h >= x * 1.55 && m.w >= x * 1.4 && dense > 0.36) && !(m.h >= x * 1.3 && m.w >= x * 0.85 && dense > 0.3 && odd(m)) && !doubt(m, dense)) continue;
       if (m.h > x * 9) { wipe(a, m); continue; }
       if (m.w > m.h * 1.12) loosen(img, a, m, x);
-      const cols = Math.max(1, Math.round(m.w / (x * 2.5))), rows = Math.max(1, Math.round(m.h / (x * 2.8)));
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) found.push({ x0: m.x0 + m.w * c / cols, x1: m.x0 + m.w * (c + 1) / cols, y0: m.y0 + m.h * r / rows, y1: m.y0 + m.h * (r + 1) / rows, whole: cols * rows === 1 });
+      const split = (cols, rows) => Array.from({ length: rows * cols }, (_, i) => { const c = i % cols, r = Math.floor(i / cols); return { x0: m.x0 + m.w * c / cols, x1: m.x0 + m.w * (c + 1) / cols, y0: m.y0 + m.h * r / rows, y1: m.y0 + m.h * (r + 1) / rows, whole: cols * rows === 1 }; });
+      const cols = Math.max(1, Math.round(m.w / (x * 2.5))), rows = Math.max(1, Math.round(m.h / (x * 2.8))); let best = split(cols, rows); if (judge && best.length > 1 && m.w < m.h * 1.35 && m.h < m.w * 1.35 && sureOf(m) > 0.8) best = split(1, 1); // one large emoji
+      // Emoji that touch: the split whose pieces look most like emoji wins.
+      if (judge && (cols * rows > 1 || m.w > m.h * 1.4) && cols * rows < 16) { const worth = (list) => list.reduce((t, e) => t + sureOf(e), 0) / list.length; let top = worth(best) + 0.05; for (const c of new Set([Math.round(m.w * rows / m.h), cols - 1, cols + 1])) if (c > 0 && c !== cols) { const list = split(c, rows), w = worth(list); if (w > top && list.every((e) => sureOf(e) > 0.5)) { top = w; best = list; } } }
+      found.push(...best);
+    }
+    for (let i = found.length - 1; i >= 0; i--) if (found.some((o, j) => j !== i && o.x0 <= found[i].x0 && o.x1 >= found[i].x1 && o.y0 <= found[i].y0 && o.y1 >= found[i].y1 && (o.x1 - o.x0) * (o.y1 - o.y0) > (found[i].x1 - found[i].x0) * (found[i].y1 - found[i].y0))) found.splice(i, 1); // the inner ring of 💗
+    // And the other way round: two hearts close together can be one 💕.
+    if (judge) for (let i = 0; i < found.length; i++) for (let j = 0; j < found.length; j++) {
+      const p = found[i], q = found[j]; if (i === j || !p || !q || Math.max(q.x0 - p.x1, p.x0 - q.x1) > x * 0.3 || Math.max(q.y0 - p.y1, p.y0 - q.y1) > x * 0.3) continue;
+      const one = { x0: Math.min(p.x0, q.x0), x1: Math.max(p.x1, q.x1), y0: Math.min(p.y0, q.y0), y1: Math.max(p.y1, q.y1), whole: true }, w = one.x1 - one.x0, h = one.y1 - one.y0;
+      if (Math.max(w, h) < x * 3.6 && Math.max(w, h) < Math.min(w, h) * 1.4 && sureOf(one) > 0.5) { found[i] = one; found.splice(j, 1); j = -1; }
+    }
+    // Both of its hearts can also be too small to be taken for emoji at all.
+    const bits = judge ? a.marks.filter((m) => !m.gone && m.vivid > m.area * 0.5 && m.h > x * 0.55 && m.h < x * 2 && m.w > x * 0.5 && m.w < x * 2 && m.area > m.w * m.h * 0.45 && !found.some((e) => m.x0 < e.x1 && m.x1 > e.x0 && m.y0 < e.y1 && m.y1 > e.y0)) : [];
+    if (bits.length < 40) for (const m of bits) for (const n of bits) {
+      if (m === n || m.gone || n.gone || m.area < n.area || apart(m.rgb, n.rgb) > 60 || Math.max(n.x0 - m.x1, m.x0 - n.x1) > x * 0.3 || Math.max(n.y0 - m.y1, m.y0 - n.y1) > x * 0.3) continue;
+      const one = { x0: Math.min(m.x0, n.x0), x1: Math.max(m.x1, n.x1), y0: Math.min(m.y0, n.y0), y1: Math.max(m.y1, n.y1), whole: true }, w = one.x1 - one.x0, h = one.y1 - one.y0; if (Math.max(w, h) > x * 3.2 || Math.min(w, h) < x * 1.3) continue;
+      const q = seen(one); if (!q.none && q.sure > SURE && PAIR.test(q.char)) { found.push(one); m.gone = n.gone = true; }
+    }
+    // The dot under ❣️, or a spark beside ✨: a coloured bit that makes the emoji clearer is part of it.
+    if (judge) for (const e of found) for (const m of a.marks) {
+      if (m.gone || m.vivid < m.area * 0.5 || m.h > x || m.w > x * 1.4 || m.h < x * 0.2 || (m.x0 >= e.x0 - 1 && m.x1 <= e.x1 + 1 && m.y0 >= e.y0 - 1 && m.y1 <= e.y1 + 1) || Math.max(m.x0 - e.x1, e.x0 - m.x1) > x * 0.35 || Math.max(m.y0 - e.y1, e.y0 - m.y1) > x * 0.6) continue;
+      const one = { x0: Math.min(m.x0, e.x0), x1: Math.max(m.x1, e.x1), y0: Math.min(m.y0, e.y0), y1: Math.max(m.y1, e.y1) }, now = seen(e), then = seen(one);
+      if (then.char !== now.char && !then.none && then.sure > (PAIR.test(then.char) ? 0.6 : Math.max(0.5, now.sure + 0.05))) { Object.assign(e, one); m.gone = true; wipe(a, m); }
     }
     for (const e of found) {
       // Loose parts (confetti, a waving hand's lines) belong to the emoji they touch.
@@ -432,12 +482,12 @@
     a.emoji = found;
   }
   /* The wave of a voice message: a long row of thin upright bars. Its play button and length go with it. */
-  function dropWave(a, x) {
+  function dropWave(a, x, sureOf) {
     const thin = a.marks.filter((m) => !m.gone && m.w <= Math.max(3, x * 0.42) && m.h >= 1 && m.area / (m.w * m.h) > 0.6).sort((p, q) => p.x0 - q.x0);
     for (const m of thin) {
       const c = (m.y0 + m.y1) / 2, row = thin.filter((n) => Math.abs((n.y0 + n.y1) / 2 - c) < x * 0.3); if (row.length < 14) continue;
       const span = row[row.length - 1].x1 - row[0].x0, top = Math.min(...row.map((n) => n.y0)), end = Math.max(...row.map((n) => n.y1)), others = a.marks.filter((n) => !n.gone && !row.includes(n) && n.x0 > row[0].x0 && n.x1 < row[row.length - 1].x1 && n.y1 >= top && n.y0 <= end);
-      if (span < x * 7 || others.length > row.length * 0.35) continue;
+      if (span < x * 7 || others.length > row.length * 0.35 || a.emoji.some((e) => e.y1 >= top && e.y0 <= end && sureOf(e) > SURE)) continue; // a real emoji on the line: these are letters
       for (const n of a.marks) if (n.y1 >= top - 1 && n.y0 <= end + 1 && n.h < x * 5) { wipe(a, n); n.gone = true; }
       a.emoji = a.emoji.filter((e) => e.y1 < top || e.y0 > end); return;
     }
@@ -467,14 +517,22 @@
   function letters({ areas, page }) {
     const all = areas.flatMap((a) => a.marks).filter((m) => m.h >= 4 && m.w >= 2 && m.h < 120 && m.area / (m.w * m.h) < 0.9), x = median(all.map((m) => m.h)); let n = 0;
     for (const a of areas) {
-      if (page && apart(a.box.color, page.color) < 7) continue;
+      if (page && !a.box.edged && apart(a.box.color, page.color) < 7) continue;
       const own = a.marks.filter((m) => m.h > x * 0.6 && m.h < x * 1.9 && m.w < x * 3 && m.area / (m.w * m.h) < 0.85), whole = own.filter((m) => m.x0 > 0 && m.y0 > 0 && m.x1 < a.w - 1 && m.y1 < a.h - 1);
       // Letters stand in rows; wallpaper drawings do not.
       n += whole.filter((m) => whole.filter((o) => o !== m && Math.abs(o.y1 - m.y1) < x * 0.6 && Math.abs(o.x0 - m.x0) < x * 6).length > 1).length - 1.5 * (own.length - whole.length);
     }
     return n;
   }
-  function layout(img, plain = false) {
+  const vividAt = (s, p) => Math.max(s.data[p], s.data[p + 1], s.data[p + 2]) - Math.min(s.data[p], s.data[p + 1], s.data[p + 2]) > 85;
+  /* Snapchat runs a thin coloured bar down the left of every message. Quotes have one too, but never for most of the screen. */
+  function barred(s) {
+    const { width: w, height: h } = s, on = []; let best = 0;
+    for (let y = Math.floor(h * 0.14); y < h * 0.9; y++) { let x = 0; while (x < w * 0.06 && !vividAt(s, (y * w + x) * 3)) x++; let e = x; while (e < w * 0.1 && vividAt(s, (y * w + e) * 3)) e++; on.push(x > 1 && x < w * 0.06 && e - x > 0 && e - x < w * 0.022 ? x : -1); }
+    for (let x = 2; x < w * 0.06; x++) best = Math.max(best, on.filter((v) => v >= x - 1 && v <= x + 1).length);
+    return best > on.length * 0.45;
+  }
+  function layout(img, plain = false, judge = null) {
     const seen = survey(img), plans = (plain ? [false] : [false, true]).map((noisy) => {
       const plan = findBubbles(img, seen, noisy), { boxes, small } = plan; if (plain) return plan;
       plan.outer = boxes.filter((b) => !boxes.some((o) => inside(b, o))); plan.areas = [];
@@ -488,7 +546,7 @@
     });
     // Clean screens and noisy wallpapers need different handling. The better plan is the one that catches more whole letters.
     const { boxes, page, small, outer, areas } = plans.length > 1 && plans[1].score > plans[0].score * 1.02 + 2 ? plans[1] : plans[0], k = small.k;
-    if (plain) return whole(img, small, page);
+    const bars = barred(small); if (plain || bars) { const shot = whole(img, small, page, judge); if (shot) shot.bars = bars; return shot; }
     const x0 = median(areas.flatMap((a) => a.marks).filter((m) => m.h >= 4 && m.w >= 2 && m.h < 120 && m.area / (m.w * m.h) < 0.9).map((m) => m.h));
     // What is left of a bubble's outline and the shading in its corners is not text.
     for (const a of areas) {
@@ -504,7 +562,7 @@
     const sizes = () => median(areas.flatMap((a) => a.marks).filter((m) => m.h >= 4 && m.w >= 2 && m.h < 120 && m.area / (m.w * m.h) < 0.9).map((m) => m.h));
     let x = sizes();
     const texty = areas.filter((a) => a.marks.length >= 2);
-    if (!texty.length || !page) return whole(img, small, page);
+    if (!texty.length || !page) return whole(img, small, page, judge);
     // Small print right above a bubble: a group member's name, or "You replied to …".
     for (const a of texty) {
       const top = a.Y0, above = Math.max(0, ...outer.filter((o) => o !== a.box && o.y1 * k <= top + k && meets({ ...o, y0: 0, y1: 1 }, { ...a.box, y0: 0, y1: 1 })).map((o) => (o.y1 + 1) * k));
@@ -512,8 +570,8 @@
       const strip = ink(img, small, { x0: a.box.x0, x1: Math.min(small.width - 1, Math.max(a.box.x0 + small.width * 0.55, a.box.x0 > small.width * 0.15 && a.box.x1 > small.width * 0.88 ? a.box.x1 : 0)), y0: from / k, y1: top / k - 2 }, outer, page.color);
       if (strip) { strip.kind = "label"; strip.of = a; strip.marks = marks(img, strip); if (strip.marks.length >= 2) areas.push(strip); }
     }
-    areas.boxes = boxes; areas.push(...looseEmoji(img, small, outer, page, x));
-    return compose(img, areas, x, small, page, "bubbles");
+    areas.boxes = boxes; areas.push(...looseEmoji(img, small, outer, page, x, judge));
+    return compose(img, areas, x, small, page, "bubbles", judge);
   }
   /* Letters touching the edge of their box mean the box is too small. It grows until it reaches a clear line, or stays as it was. */
   function widen(img, small, a, outer) {
@@ -542,11 +600,30 @@
     if (now !== a) outer.splice(outer.indexOf(a.box), 1, now.box);
     return now;
   }
+  /* What the simple rules for large emoji miss: party poppers with loose confetti, anything below the last bubble, and yellow
+     faces on a wallpaper. All of these count only when the model recognises them. */
+  function scattered(img, small, outer, all, big, x, judge, from) {
+    const k = small.k, hits = (a, b) => a.x0 <= b.x1 && a.x1 >= b.x0 && a.y0 <= b.y1 && a.y1 >= b.y0, out = [], sure = (b) => { const q = judge(img, { x0: b.x0, y0: b.y0, x1: b.x1 + 1, y1: b.y1 + 1 }); return q.none ? 0 : q.sure; };
+    const offer = (m) => {
+      m.w = m.x1 - m.x0 + 1; m.h = m.y1 - m.y0 + 1; if (m.h < x * 2.4 || m.h > x * 11 || m.w < m.h * 0.75 || m.w > m.h * 4.6 || m.y0 < from || m.y1 > img.height * 0.985) return;
+      if ([...big, ...out].some((b) => hits(b, m)) || outer.some((o) => o.h > 14 && o.w * k > m.w * 0.6 && hits({ x0: o.x0 * k, x1: o.x1 * k, y0: o.y0 * k, y1: o.y1 * k }, m))) return;
+      const n = Math.max(1, Math.round(m.w / (m.h * 1.08))); let least = 1; for (let i = 0; i < n && least > 0.8; i++) least = Math.min(least, sure({ ...m, x0: m.x0 + m.w * i / n, x1: m.x0 + m.w * (i + 1) / n - 1 }));
+      if (least > 0.8) out.push(m);
+    };
+    const bits = all.filter((m) => m.vivid > m.area * 0.35 && m.h < x * 11 && m.w < x * 40 && m.y0 > from), seen = new Set(); if (bits.length < 400) for (const m of bits) {
+      if (seen.has(m)) continue; const g = [m]; seen.add(m); for (const p of g) for (const q of bits) if (!seen.has(q) && Math.max(q.x0 - p.x1, p.x0 - q.x1, q.y0 - p.y1, p.y0 - q.y1) < x * 0.55) { seen.add(q); g.push(q); }
+      offer({ x0: Math.min(...g.map((p) => p.x0)), x1: Math.max(...g.map((p) => p.x1)), y0: Math.min(...g.map((p) => p.y0)), y1: Math.max(...g.map((p) => p.y1)) });
+    }
+    const { data: d, width: w, height: h } = small, face = new Uint8Array(w * h); for (let p = 0; p < w * h; p++) { const R = d[p * 3], G = d[p * 3 + 1], B = d[p * 3 + 2]; face[p] = R > 200 && G > 120 && G < R && B < G * 0.75 && R - B > 90 ? 1 : 0; }
+    for (const g of grow(small, face, () => true).found) if (g.area > (g.x1 - g.x0 + 1) * (g.y1 - g.y0 + 1) * 0.5) offer({ x0: g.x0 * k, x1: (g.x1 + 1) * k - 1, y0: g.y0 * k, y1: (g.y1 + 1) * k - 1 });
+    return out;
+  }
   /* One to three emoji on their own are sent large and without a bubble. They stand in a row on the page, all the same size. */
-  function looseEmoji(img, small, outer, page, x) {
+  function looseEmoji(img, small, outer, page, x, judge) {
     const k = small.k, a = ink(img, small, { x0: 0, y0: 0, x1: small.width - 1, y1: small.height - 1 }, outer, page.color); if (!a) return [];
     const top = Math.min(...outer.filter((o) => o.h > 14 && o.w > small.width * 0.12 && o.w < small.width * 0.9 && o.y0 > small.height * 0.06).map((o) => o.y0)) * k, end = Math.max(...outer.map((o) => o.y1)) * k;
     const big = marks(img, a).filter((m) => m.h > x * 2.6 && m.h < x * 9 && m.w > m.h * 0.75 && m.w < m.h * 4.6 && m.vivid > m.area * 0.45 && m.area / (m.w * m.h) > 0.5 && m.y0 > top - x * 14 && m.y1 < end), rows = [];
+    if (judge) big.push(...scattered(img, small, outer, marks(img, a), big, x, judge, top - x * 14));
     for (const m of big.sort((p, q) => p.x0 - q.x0)) { const r = rows.find((q) => Math.abs(q.y0 - m.y0) < m.h * 0.25 && Math.abs(q.y1 - m.y1) < m.h * 0.25 && m.x0 - q.x1 < m.h * 0.6); if (r) { r.x1 = m.x1; r.y0 = Math.min(r.y0, m.y0); r.y1 = Math.max(r.y1, m.y1); r.parts.push(m); } else rows.push({ x0: m.x0, x1: m.x1, y0: m.y0, y1: m.y1, parts: [m] }); }
     return rows.map((r) => {
       const h = r.y1 - r.y0 + 1, emoji = r.parts.flatMap((m) => { const n = Math.max(1, Math.round(m.w / (h * 1.08))); return Array.from({ length: n }, (_, i) => ({ x0: m.x0 - r.x0 + m.w * i / n, x1: m.x0 - r.x0 + m.w * (i + 1) / n - 1, y0: 0, y1: h - 1, whole: n === 1 })); });
@@ -554,25 +631,54 @@
       return { kind: "loose", X0: r.x0, Y0: r.y0, w: r.x1 - r.x0 + 1, h, d: new Uint8Array((r.x1 - r.x0 + 1) * h), strong: 200, box, marks: [], emoji, lines: [{ y0: 0, y1: h - 1, only: true }] };
     });
   }
-  function whole(img, small, page) {
+  function whole(img, small, page, judge) {
     const fill = page ? page.color : [255, 255, 255];
     const a = ink(img, small, { x0: 0, y0: 0, x1: small.width - 1, y1: small.height - 1 }, [], fill);
     if (!a) return null;
     a.kind = "page"; a.marks = marks(img, a);
-    return compose(img, [a], median(a.marks.filter((m) => m.h >= 4 && m.w >= 2 && m.h < 120 && m.area / (m.w * m.h) < 0.9).map((m) => m.h)), small, page, "page");
+    return compose(img, [a], median(a.marks.filter((m) => m.h >= 4 && m.w >= 2 && m.h < 120 && m.area / (m.w * m.h) < 0.9).map((m) => m.h)), small, page, "page", judge);
   }
-  function compose(img, areas, x, small, page, mode) {
+  /* Emoji in the text of one chat are all the same size. A smaller piece nobody can name is part of one that melts into its bubble. */
+  const PAIR = /^(?:💕|💞|❣️?|✨)$/u;
+  function sameSize(img, areas, x, judge) {
+    const at = (a, e) => ({ x0: e.x0 + a.X0, y0: e.y0 + a.Y0, x1: e.x1 + a.X0 + 1, y1: e.y1 + a.Y0 + 1 }), side = (e) => Math.max(e.x1 - e.x0, e.y1 - e.y0);
+    const all = areas.filter((a) => a.kind !== "loose").flatMap((a) => (a.emoji || []).map((e) => { const q = judge(img, at(a, e)); return { a, e, sure: q.none ? 0 : q.sure, char: q.char }; }));
+    const good = all.filter((o) => o.sure > 0.85 && side(o.e) < x * 4), size = median(good.map((o) => side(o.e)));
+    if (good.filter((o) => Math.abs(side(o.e) - size) < size * 0.12).length < 2) return;
+    let tries = 8;
+    for (const o of all) {
+      const { a, e } = o, half = o.sure > 0.5 && /^(?:❤️?|🩷|💖|💗|💓)$/u.test(o.char); // the larger heart of 💕
+      if ((o.sure > 0.5 && !half) || side(e) > size * 0.85 || side(e) < size * 0.4 || !a.emoji.includes(e) || !tries--) continue;
+      const near = all.filter((n) => n !== o && n.a === a && n.sure > 0.5 && a.emoji.includes(n.e)), step = size / 6; let best = null, top = 0.6;
+      for (let y0 = e.y1 - size; y0 <= e.y0 + 1; y0 += step) for (let x0 = e.x1 - size; x0 <= e.x0 + 1; x0 += step) {
+        const box = { x0, y0, x1: x0 + size, y1: y0 + size, whole: true }; if (near.some((n) => Math.min(n.e.x1, box.x1) - Math.max(n.e.x0, x0) > size * 0.2 && Math.min(n.e.y1, box.y1) - Math.max(n.e.y0, y0) > size * 0.2)) continue;
+        const q = judge(img, at(a, box), true); if (!q.none && q.sure > top && (!half || PAIR.test(q.char))) { top = q.sure; best = box; }
+      }
+      if (!best) continue;
+      const q = judge(img, at(a, best)); if (q.none || q.sure < (half ? 0.6 : SURE) || (half && !PAIR.test(q.char))) continue;
+      const inside = (m) => { const cx = (m.x0 + m.x1) / 2, cy = (m.y0 + m.y1) / 2; return cx > best.x0 && cx < best.x1 && cy > best.y0 && cy < best.y1; };
+      for (const m of a.marks) if (inside(m) && m.w <= size * 1.2) m.gone = true;
+      wipe(a, best); a.emoji = a.emoji.filter((n) => n !== e && !inside(n)).concat(best); all.push({ a, e: best, sure: q.sure });
+    }
+  }
+  function compose(img, areas, x, small, page, mode, judge) {
     if (!x) return null;
     const scale = Math.max(0.5, Math.min(4, 21 / x)), pad = 24, parts = [];
     let width = 0, height = pad;
     const place = (a) => { a.x = x; a.scale = scale * (a.zoom || 1); a.at = height; parts.push(a); height += Math.ceil(a.h * a.scale) + pad; width = Math.max(width, Math.ceil(a.w * a.scale) + pad * 2); };
+    for (const a of areas) if (a.kind !== "loose") {
+      takeEmoji(img, a, x, judge); if (a.kind === "bubble") dropWave(a, x, (e) => { if (!judge) return 0; const q = judge(img, { x0: e.x0 + a.X0, y0: e.y0 + a.Y0, x1: e.x1 + a.X0 + 1, y1: e.y1 + a.Y0 + 1 }); return q.none ? 0 : q.sure; });
+    }
+    if (judge) sameSize(img, areas, x, judge);
     for (const a of areas) {
       if (a.kind === "loose") { place(a); continue; }
-      takeEmoji(img, a, x); if (a.kind === "bubble") dropWave(a, x); linesOf(a, x);
+      linesOf(a, x);
       // An emoji cut off by the bubble's edge, or in a small pill hanging under it, is a reaction. It is usually from the other person.
       if (a.kind === "bubble" && a.box.left) {
         const thin = (l) => { const y = Math.round(((l.y0 + l.y1) / 2 + a.Y0) / small.k), from = a.box.left.get(y), to = a.box.right.get(y); return l.y0 > a.h * 0.4 && from !== undefined && to - from < (a.box.x1 - a.box.x0) * 0.6; };
-        a.emoji = a.emoji.filter((e) => e.y1 < a.h - 2 && e.y0 > 1 && !thin(e)); a.lines = a.lines.filter((l) => !thin(l) && (!l.only || a.emoji.some((e) => e.y0 === l.y0)));
+        // Beside letters it belongs to the message, however tight the bubble was cut.
+        const inLine = (e) => { const c = (e.y0 + e.y1) / 2; return e.x1 - e.x0 < (e.y1 - e.y0) * 1.6 && a.marks.filter((m) => !m.gone && m.h > x * 0.5 && m.h < x * 2 && Math.abs((m.y0 + m.y1) / 2 - c) < x * 0.7).length > 2; };
+        a.emoji = a.emoji.filter((e) => inLine(e) || (e.y1 < a.h - 2 && e.y0 > 1 && !thin(e))); a.lines = a.lines.filter((l) => (!thin(l) || a.emoji.some((e) => inLine(e) && e.y0 <= l.y1 && e.y1 >= l.y0)) && (!l.only || a.emoji.some((e) => e.y0 === l.y0)));
       }
       const stamp = splitStamp(a, x);
       if (a.lines.length || stamp) place(a);
@@ -596,7 +702,8 @@
   /* ---------- 4. Put the recognised words back together as a chat ---------- */
   const DATE = "(?:today|yesterday|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:mon|tue|wed|thu|fri|sat|sun)|\\d{1,2}[/.\\-]\\d{1,2}(?:[/.\\-]\\d{2,4})?|(?:\\d{1,2} )?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?(?: \\d{1,2})?(?:,? \\d{4})?)";
   const TIME = "\\d{1,2}[:.]\\d{2}\\s*(?:[ap]\\.?m\\.?)?";
-  const SYSTEM = new RegExp("^(?:" + [DATE + "(?:,? (?:at )?" + TIME + ")?", TIME, "\\d+ unread messages?", "unread messages?", "new messages?", "(?:message|type a message|write a message|send a (?:message|chat)|start a message|text message|imessage|aa|search|reply|chat|message\\.\\.\\.)[.\\u2026]*", "seen(?: .{0,24})?", "delivered", "read(?: " + TIME + "| " + DATE + ")?", "sent", "edited", "forwarded(?: many times)?", "typing[.\\u2026]*", "(?:missed )?(?:voice|video) call.*", ".*end-to-end encrypted.*", ".*disappearing messages.*", ".* took a screenshot\\.?", "tap (?:and hold )?to .*", "learn more"].join("|") + ")$", "i");
+  const CLOCK = new RegExp("^" + TIME + "$", "i");
+  const SYSTEM = new RegExp("^(?:" + [DATE + "(?:,? (?:at )?" + TIME + ")?", TIME, "\\d+ unread messages?", "unread messages?", "new messages?", "(?:message|type a message|write a message|send a (?:message|chat)|start a message|text message|imessage|aa|search|reply|chat|message\\.\\.\\.)[.\\u2026]*", "seen(?: .{0,24})?", "delivered", "read(?: " + TIME + "| " + DATE + ")?", "sent", "edited", "forwarded(?: many times)?", "typing[.\\u2026]*", "(?:missed )?(?:voice|video) call.*", ".*end-to-end encrypted.*", ".*disappearing messages.*", ".* took a screenshot\\.?", ".{0,6}(?:you deleted this message|this message was deleted)\\.?.{0,6}", "tap (?:and hold )?to .*", "learn more"].join("|") + ")$", "i");
   const REPLIED = /\brepl(?:ied|ying)\b|\bresponded to\b/i, fixBars = (t) => t.replace(/(^|[.!?,] )1 (?=(?:know|do|don'?t|might|may|am|was|will|would|won'?t|can|can'?t|could|couldn'?t|have|haven'?t|had|just|love|think|thought|miss|need|want|feel|hate|said|told|did|didn'?t|wish|hope|swear|really|never|still|saw|got|mean|even|guess|understand|promise)\b)/gi, "$1I ").replace(/(^|[\s"\u201c(])[|](?=$|[\s.,!?]|['\u2019](?:m|ll|ve|d)\b)/g, "$1I").replace(/^\[(?=[a-z]+ [^\]]*$)/, "I ");
   const isName = (t) => /^~?\s?[\p{L}@][\p{L}\p{N} ._'\u2019\-]{1,28}$/u.test(t) && t.split(/\s+/).length <= 4 && !SYSTEM.test(t);
 
@@ -662,6 +769,19 @@
   // The empty "Message" box, with its icons, in the languages a phone is likely to be set to.
   const inputBox = (t) => t.replace(/\[emoji\]/g, "").length < 24 && t.toLowerCase().split(/\s+/).some((w) => ["message", "messaggio", "mensaje", "mensagem", "nachricht", "imessage"].some((m) => near(w.replace(/[^\p{L}]/gu, ""), m) <= 2));
 
+  /* Instagram puts a thin upright line, as tall as the bubble, beside a quoted message. */
+  function barBeside(img, a, x) {
+    const light = (X, Y) => { const p = (Math.round(Y) * img.width + Math.round(X)) * 4; return X < 0 || X >= img.width || Y < 0 || Y >= img.height ? 0 : (img.data[p] + img.data[p + 1] + img.data[p + 2]) / 3; };
+    const top = a.Y0, end = a.Y0 + a.h, tall = end - top, d = Math.max(3, x * 0.35), stands = (X, Y) => { const v = light(X, Y); return Math.abs(v - light(X - d, Y)) > 28 && Math.abs(v - light(X + d, Y)) > 28; };
+    for (const [from, to] of [[a.X0 - x * 2.4, a.X0 - x * 0.4], [a.X0 + a.w + x * 0.4, a.X0 + a.w + x * 2.4]]) for (let X = Math.round(from); X <= to; X++) {
+      if (X < d || X > img.width - 1 - d) continue;
+      let on = 0, past = 0; for (let i = 0; i < 24; i++) if (stands(X, top + tall * (0.12 + 0.76 * i / 23))) on++;
+      for (const Y of [top - tall * 0.3, top - tall * 0.2, end + tall * 0.2, end + tall * 0.3]) if (stands(X, Y)) past++;
+      if (on > 21 && !past) return true;
+    }
+    return false;
+  }
+
   function read(img, shot, result) {
     words(shot, result);
     const doubtful = [], keep = (ws) => { for (const w of ws) if (!w.emoji && w.sure < 55 && /\p{L}{2}/u.test(w.text)) doubtful.push(w.text); };
@@ -682,7 +802,7 @@
     for (const a of shot.parts.filter((p) => (p.kind === "bubble" && !p.box.quote) || p.kind === "loose").sort((p, q) => p.Y0 - q.Y0)) {
       if (a.kind === "loose") {
         // Without a name for at least one of them it could be an avatar or a picture.
-        const b = a.box, L = (b.x0 - left) / span, Q = (right - b.x1) / span; if ((a.emoji.length < 2 && (!a.emoji[0].char || a.h < shot.x * 3.6)) || Math.abs(L - Q) < 0.2) continue;
+        const b = a.box, L = (b.x0 - left) / span, Q = (right - b.x1) / span; if (!a.emoji.length || (a.emoji.length < 2 && (!a.emoji[0].char || (a.h < shot.x * 3.6 && a.emoji[0].sure < 0.85))) || Math.abs(L - Q) < 0.2) continue;
         messages.push({ who: Q < L ? "You" : name || "Them", text: a.emoji.map((e) => e.char || "[emoji]").join("") }); continue;
       }
       if (rows.get(a) > 3 || a.box.y0 > under || foot(a)) continue;
@@ -691,8 +811,10 @@
       if (a.bar && a.lines.some((l) => l.words.length && l.y0 > a.bar.y1)) a.lines = a.lines.filter((l) => (l.y0 + l.y1) / 2 > a.bar.y1 || (l.y0 + l.y1) / 2 < a.bar.y0 - shot.x);
       const lines = a.lines.filter((l) => l.words.length), all = textOf(lines.flatMap((l) => l.words)), b = a.box;
       if (b.y1 < shot.small.height * 0.08 && /^(?:edit|back|messages|done|cancel|chats?)$/i.test(all)) continue; // buttons in the top bar
-      if (!all || SYSTEM.test(all) || SYSTEM.test(all.replace(/\[emoji\]|[^\p{L}\p{N}\p{P}\s]/gu, "").trim())) continue;
+      const sent = a.emoji.filter((e) => e.char && e.sure > 0.8).length > 1; // emoji typed in a row are a message, not an icon
+      if (!all || SYSTEM.test(all) || !sent && SYSTEM.test(all.replace(/\[emoji\]|[^\p{L}\p{N}\p{P}\s]/gu, "").trim())) continue;
       const said = lines.flatMap((l) => l.words).filter((q) => !q.emoji && /[\p{L}\p{N}]/u.test(q.text)), icons = (all.match(/\[emoji\]/g) || []).length;
+      if (b.y1 > lowest - 3 && !said.length && a.emoji.some((e) => /^(?:📎|🖇️?|📷|📸|🎤|🎙️?)$/u.test(e.char || "")) && a.emoji.every((e) => !e.char || /^(?:📎|🖇️?|📷|📸|🎤|🎙️?)$/u.test(e.char))) continue; // the buttons in an empty input box
       if (icons > 3 && (b.y0 < shot.small.height * 0.12 || b.y1 > lowest - 3) && (!said.length || (all.length - icons * 7 < 30 && median(said.map((q) => q.sure)) < 75))) continue; // a row of icons
       if (!/[\p{L}\p{N}?!]/u.test(all) && !lines.some((l) => l.words.some((q) => q.emoji))) continue;
       const gapL = (b.x0 - left) / span, gapR = (right - b.x1) / span;
@@ -703,10 +825,10 @@
       if (b.x1 - b.x0 > span * 0.9 && !mine && !his) continue; // a bar across the screen
       if (!mine && gapL > 0.2 && gapR > 0.12 && Math.abs(gapL - gapR) < 0.12) continue; // centred: a date or a notice
       if (!mine && Math.abs(gapL - gapR) < 0.03 && gapR > 0.07 && !shot.parts.some((p) => p.kind === "bubble" && p !== a && apart(p.box.color, b.color) < 12 && Math.abs(p.box.x0 - b.x0) < span * 0.02)) continue;
-      if (junk(lines.flatMap((l) => l.words), all)) continue;
+      if ((!sent && junk(lines.flatMap((l) => l.words), all)) || (/[\u00a9\u00ae]/.test(all) && all.replace(/[^\p{L}\p{N}]/gu, "").length < 4)) continue; // icons are often heard as ©
       if (b.y1 > lowest - 2 && all.replace(/[^\p{L}\p{N}]/gu, "").length < 4 && !shot.parts.some((p) => p.kind === "bubble" && p !== a && apart(p.box.color, b.color) < 12)) continue; // icons in an empty input box
       // An empty input box: faint words, or a send button beside it.
-      if (b.y1 > lowest - span * 0.02 && b.y1 > shot.small.height * 0.8 && b.w > span * 0.4 && lines.length === 1) {
+      if (b.y1 > lowest - span * 0.02 && b.y1 > shot.small.height * 0.8 && b.w > span * 0.4 && lines.length === 1 && !a.emoji.some((e) => e.char)) {
         const strengths = shot.parts.filter((p) => p.kind === "bubble" && p !== a && p.lines.length).map((p) => p.strong);
         if (a.strong < median(strengths) * 0.55 || shot.boxes.some((o) => o !== b && o.w < o.h * 1.7 && o.w > o.h * 0.6 && o.h > b.h * 0.4 && o.x1 > b.x1 - 3 && o.x0 > b.x1 - o.w && (o.y0 + o.y1) / 2 > b.y0 && (o.y0 + o.y1) / 2 < b.y1)) continue;
       }
@@ -714,7 +836,7 @@
       if (b.y1 > lowest - 3 && b.y1 > shot.small.height * 0.8 && b.w > span * 0.4 && apart(b.color, page.color) < 7 && !shot.parts.some((p) => p.kind === "bubble" && p !== a && b.y0 - p.box.y0 > 30 && apart(p.box.color, b.color) < 7)) continue;
       if (inputBox(all) && (b.y1 > lowest - span * 0.02 || b.y1 > shot.small.height * 0.85)) continue;
       const you = mine || (his ? false : edges ? edges.right - b.x1 < b.x0 - edges.left : gapR < gapL), label = shot.parts.find((p) => p.of === a && p.kind === "label"), over = label ? textOf((label.lines.filter((l) => l.words.length).pop() || { words: [] }).words) : "";
-      if (REPLIED.test(over)) continue; // the faded copy of an older message
+      if (REPLIED.test(over) || barBeside(img, a, shot.x)) continue; // the faded copy of an older message
       if (you) name = null;
       else {
         const first = lines[0], own = lines.length > 1 && textOf(first.words).replace(/^[+(]?[\d\s()-]{8,}/, "").replace(/\s*[+(]?[\d\s()-]{8,}$/, "").trim();
@@ -725,7 +847,9 @@
       const ends = lines.map((l, i) => l.words.length > 1 || i ? endsInTime(l, shot.x, a.w) : false), groups = [[]]; lines.forEach((l, i) => { groups[groups.length - 1].push(l); if (ends[i] && i < lines.length - 1) groups.push([]); });
       for (const part of groups) {
       const lines = part.filter((l) => l.words.length); if (!lines.length) continue;
-      const ws = trimEnd(lines.flatMap((l) => l.words), shot.x, lines.length ? lines[lines.length - 1].words.length : 0), text = textOf(ws); if (!/[\p{L}\p{N}?!]/u.test(text) && !ws.some((q) => q.emoji)) continue;
+      let ws = trimEnd(lines.flatMap((l) => l.words), shot.x, lines.length ? lines[lines.length - 1].words.length : 0);
+      const after = ws.slice(ws.findLastIndex((q) => q.emoji) + 1); if (sent && after.length && after.length < ws.length && !ws.slice(0, -after.length).some((q) => !q.emoji) && CLOCK.test(textOf(after))) ws = ws.slice(0, -after.length); // only emoji and the time beside them
+      const text = textOf(ws); if (!/[\p{L}\p{N}?!]/u.test(text) && !ws.some((q) => q.emoji)) continue;
       keep(ws); messages.push({ who: you ? "You" : name || "Them", text });
       }
     }
@@ -748,87 +872,102 @@
       return m && hue(img, a, l) > 60 ? (/^me$/i.test(m[1]) ? "You" : m[1].toLowerCase().replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase())) : null;
     };
     const heads = lines.map(({ l, text }) => head(text, l)), named = heads.filter(Boolean).length >= 2;
+    // A name with its first letters lost ("ve" for "Love") is still that person.
+    for (const [i, n] of heads.entries()) if (n && n !== "You") heads[i] = heads.find((o) => o && o !== "You" && o.length > n.length && n.length > 1 && o.toLowerCase().endsWith(n.toLowerCase())) || n;
+    // Snapchat: the message at the top may have lost its name to the header. In a chat of two it is from whoever does not speak next.
+    const people = [...new Set(heads.filter(Boolean))], first = heads.findIndex(Boolean); let from = first;
+    if (shot.bars && people.length === 2 && people.includes("You")) while (from > 0 && lines[from].l.y0 - lines[from - 1].l.y1 < a.x * 2.4) from--;
     lines.forEach(({ l, text }, i) => {
       if (named && heads[i]) { who = heads[i]; prev = null; return; }
+      if (from < first && i === from) who = people.find((p) => p !== heads[first]);
       if (SYSTEM.test(text) || (named && !who) || /^(?:reply|like|see translation|view \d+ .*repl.*|hide replies|\d+ likes?)(?: .{0,12})?$/i.test(text) || !/[\p{L}\p{N}]|\[emoji\]|\p{Extended_Pictographic}/u.test(text)) return;
+      if (i === lines.length - 1 && /^\W*(?:emoji\]\W*)?send a ch/i.test(text)) return;
+      if (i >= lines.length - 2 && l.y1 > a.h * 0.9 && shot.bars && text.replace(/[^\p{L}\p{N}]/gu, "").length < 2 && !l.words.some((w) => w.emoji)) return; // the buttons under the chat
       if (i === lines.length - 1 && !l.words.some((w) => !w.emoji || w.text !== "[emoji]")) return; // icons beside the input box
-      const ws = l.words, t = textOf(ws); if (junk(ws, t)) return; keep(ws);
+      const ws = l.words, t = textOf(ws); if (junk(ws, t) || (/[\u00a9\u00ae]/.test(t) && t.replace(/[^\p{L}\p{N}]/gu, "").length < 4)) return; keep(ws);
       // A line continues on the next one only when the next word would not have fitted.
-      if (named && prev && prev.end + ws[0].x1 - ws[0].x0 + a.x * 0.6 > wide && l.y0 - prev.y1 < a.x * 2.2) prev.m.text += " " + t; else out.push({ who: named ? who : null, text: t });
+      if (named && prev && l.y0 - prev.y1 < a.x * 1.9 && shot.bars) prev.m.text += " " + t; else if (named && prev && prev.end + ws[0].x1 - ws[0].x0 + a.x * 0.6 > wide && l.y0 - prev.y1 < a.x * 2.2) prev.m.text += " " + t; else out.push({ who: named ? who : null, text: t });
       prev = { end: l.words[l.words.length - 1].x1, y1: l.y1, m: out[out.length - 1] };
     });
     return out;
   }
 
-  /* ---------- 5. Name the emoji by comparing pictures ---------- */
-  /* Reference art: Noto, Twemoji and Fluent from emoji-sprites.webp, plus the device's own emoji font, which is an exact match on
-     iPhones. Apps draw emoji differently, so a close call stays "[emoji]" instead of becoming a wrong feeling. */
-  const SPRITE = { file: "emoji-sprites.webp", cell: 24, across: 48, sets: 3, order: "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💕 💞 💓 💗 💖 💘 💯 😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😋 😜 🤪 🤗 🤭 🤔 🤐 😐 😑 😶 😏 😒 🙄 😬 😔 😪 😴 😷 🤢 🤮 🥵 🥶 🥴 😎 😕 😟 🙁 ☹️ 😮 😳 🥺 😨 😰 😥 😢 😭 😱 😞 😓 😩 😫 😤 😡 😠 🤬 😈 💀 💩 🥳 🫶 👍 👎 👏 🙌 🙏 👋 👌 ✌️ 🤞 💪 👀 🎉 🔥 ✨ 🌹 🎂 💃 🤦 🤷 🥹 🫠 🤩 😚 😝 😛 🤤 🥱 🫣 🫡 🤧 🥲 😖 😣 😧 😦 😲 🤯 🤡 🖕 ☺️ ❣️ 👉 👇 💋 😻 🙈 💐 🌚 🤝 ✅ ❌ 👍 👍 👍 👎 👎 👎 👏 👏 👏 🙌 🙌 🙌 🙏 🙏 🙏 👋 👋 👋 👌 👌 👌 ✌️ ✌️ ✌️ 🤞 🤞 🤞 💪 💪 💪 🫶 🫶 🫶 🤦 🤦 🤦 🤷 🤷 🤷".split(" ") };
-  const GRID = 20, HALF = GRID / 2;
-  // Cuts a sheet into single pictures. The device's own font is drawn on the same kind of sheet, once per emoji.
-  function spriteArt(img, { cell, across, order, sets } = SPRITE) {
-    const down = Math.ceil(order.length / across), out = [];
-    for (let v = 0; v < sets; v++) order.forEach((char, i) => {
-      const data = new Uint8ClampedArray(cell * cell * 4), X = i % across * cell, Y = (v * down + Math.floor(i / across)) * cell;
-      for (let y = 0; y < cell; y++) data.set(img.data.subarray(((Y + y) * img.width + X) * 4, ((Y + y) * img.width + X + cell) * 4), y * cell * 4);
-      out.push({ char, data, width: cell, height: cell });
-    });
-    return out;
-  }
-  const OWN = { cell: 64, across: 16, sets: 1, order: [...new Set(SPRITE.order)] };
-  function describe(img, box, back) {
-    // Everything is compared at 20x20: soft colour, plus soft edges in eight directions.
-    const { x0, y0, x1, y1 } = box, w = x1 - x0, h = y1 - y0, n = GRID * GRID, rgb = [0, 1, 2].map(() => new Float32Array(n)), lum = new Float32Array(n);
-    for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
-      const t = [0, 0, 0]; let m = 0;
-      const ya = y0 + y * h / GRID, yb = y0 + (y + 1) * h / GRID, xa = x0 + x * w / GRID, xb = x0 + (x + 1) * w / GRID;
-      for (let j = Math.floor(ya); j < Math.max(Math.ceil(yb), Math.floor(ya) + 1); j++) for (let i = Math.floor(xa); i < Math.max(Math.ceil(xb), Math.floor(xa) + 1); i++) {
-        if (i < 0 || j < 0 || i >= img.width || j >= img.height) continue;
-        const f = Math.max(0.05, Math.min(j + 1, yb) - Math.max(j, ya)) * Math.max(0.05, Math.min(i + 1, xb) - Math.max(i, xa)), p = (j * img.width + i) * 4, al = back ? img.data[p + 3] / 255 : 1;
-        for (let c = 0; c < 3; c++) t[c] += f * (img.data[p + c] * al + (back ? back[c] * (1 - al) : 0)); m += f;
+  /* ---------- 5. Name the emoji ---------- */
+  /* A small image model (trained on open emoji art, see research/README) looks at a 32x32 cut-out and scores all 1,789 emoji. */
+  function emojiNet(buffer) {
+    const head = new DataView(buffer).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, head))), raw = new Int8Array(buffer, 4 + head);
+    let at = 0; const take = (rows, each, scale) => { const out = new Float32Array(rows * each); for (let r = 0; r < rows; r++) for (let i = 0; i < each; i++) out[r * each + i] = raw[at++] * scale[r]; return out; };
+    const layers = h.layers.map((l) => ({ ...l, w: take(l.out, l.in * 9, l.scale) })), S = h.size, flat = h.layers[h.layers.length - 1].out * (S / 8) ** 2;
+    const embed = take(h.embed.out, flat, h.embed.scale), last = take(h.classes.length, h.embed.out, h.last.scale);
+    // x is [channel][y][x], values -1..1
+    return { classes: h.classes, size: S, run(x) {
+      let n = S;
+      for (const l of layers) {
+        const m = n / l.step, y = new Float32Array(l.out * m * m), P = n + 2, pad = new Float32Array(l.in * P * P);
+        for (let c = 0; c < l.in; c++) for (let r = 0; r < n; r++) pad.set(x.subarray((c * n + r) * n, (c * n + r + 1) * n), (c * P + r + 1) * P + 1);
+        for (let o = 0; o < l.out; o++) {
+          const base = o * m * m; y.fill(l.bias[o], base, base + m * m);
+          for (let c = 0; c < l.in; c++) {
+            const k = (o * l.in + c) * 9, a = l.w[k], b = l.w[k + 1], d = l.w[k + 2], e = l.w[k + 3], f = l.w[k + 4], g = l.w[k + 5], i = l.w[k + 6], j = l.w[k + 7], q = l.w[k + 8];
+            for (let r = 0; r < m; r++) { let p = (c * P + r * l.step) * P, z = base + r * m; for (let s = 0; s < m; s++, p += l.step, z++) y[z] += a * pad[p] + b * pad[p + 1] + d * pad[p + 2] + e * pad[p + P] + f * pad[p + P + 1] + g * pad[p + P + 2] + i * pad[p + 2 * P] + j * pad[p + 2 * P + 1] + q * pad[p + 2 * P + 2]; }
+          }
+        }
+        const keep = l.step === 1 && l.in === l.out; for (let p = 0; p < y.length; p++) y[p] = (y[p] > 0 ? y[p] : 0) + (keep ? x[p] : 0);
+        x = y; n = m;
       }
-      for (let c = 0; c < 3; c++) rgb[c][y * GRID + x] = t[c] / (m || 1) / 255;
-      lum[y * GRID + x] = (0.299 * t[0] + 0.587 * t[1] + 0.114 * t[2]) / (m || 1) / 255;
-    }
-    const at = (a, y, x) => a[(y + GRID) % GRID * GRID + (x + GRID) % GRID];
-    const soft = (a, times) => { for (let k = 0; k < times; k++) { const b = new Float32Array(n), c = new Float32Array(n); for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) b[y * GRID + x] = (at(a, y - 1, x) + 2 * at(a, y, x) + at(a, y + 1, x)) / 4; for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) c[y * GRID + x] = (at(b, y, x - 1) + 2 * at(b, y, x) + at(b, y, x + 1)) / 4; a = c; } return a; };
-    const half = (a) => { const b = new Float32Array(HALF * HALF); for (let y = 0; y < HALF; y++) for (let x = 0; x < HALF; x++) b[y * HALF + x] = a[y * 2 * GRID + x * 2]; return b; };
-    const edges = [], gx = new Float32Array(n), gy = new Float32Array(n), side = (y, x) => lum[y * GRID + x];
-    for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) { const p = y * GRID + x; gx[p] = (side(y, Math.min(GRID - 1, x + 1)) - side(y, Math.max(0, x - 1))) / (x && x < GRID - 1 ? 2 : 1); gy[p] = (side(Math.min(GRID - 1, y + 1), x) - side(Math.max(0, y - 1), x)) / (y && y < GRID - 1 ? 2 : 1); }
-    let norm = 0;
-    for (let o = 0; o < 8; o++) { const cx = Math.cos(o * Math.PI / 4), cy = Math.sin(o * Math.PI / 4), a = new Float32Array(n); for (let p = 0; p < n; p++) { const m = Math.hypot(gx[p], gy[p]), v = m ? (gx[p] * cx + gy[p] * cy) / m : 0; a[p] = v > 0 ? m * v * v : 0; } const e = half(soft(a, 2)); for (const v of e) norm += v * v; edges.push(e); }
-    norm = Math.sqrt(norm) || 1; for (const e of edges) for (let p = 0; p < e.length; p++) e[p] /= norm;
-    return { colour: rgb.map((c) => half(soft(c, 1))), edges, ratio: Math.log(w / h) };
+      const v = new Float32Array(h.embed.out); let norm = 0; for (let o = 0; o < v.length; o++) { let t = 0; for (let i = 0, p = o * flat; i < flat; i++, p++) t += embed[p] * x[i]; v[o] = t; norm += t * t; }
+      norm = 8 / (Math.sqrt(norm) || 1); const out = new Float32Array(h.classes.length); for (let c = 0; c < out.length; c++) { let t = 0; for (let i = 0; i < v.length; i++) t += last[c * v.length + i] * v[i]; out[c] = t * norm + h.last.bias[c]; }
+      return out;
+    } };
   }
-  function trim(img, back) {
-    let x0 = img.width, y0 = img.height, x1 = 0, y1 = 0;
-    for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) { const p = (y * img.width + x) * 4, al = img.data[p + 3] / 255; if (al > 0.15 && apart([0, 1, 2].map((c) => img.data[p + c] * al + back[c] * (1 - al)), back) > 45) { if (x < x0) x0 = x; if (x + 1 > x1) x1 = x + 1; if (y < y0) y0 = y; if (y + 1 > y1) y1 = y + 1; } }
-    return x1 - x0 > 4 && y1 - y0 > 4 ? { x0, y0, x1, y1 } : null;
+  /* The square around an emoji, scaled to n x n with a triangle filter. Beyond the picture the nearest pixel repeats. */
+  function cutOut(img, cx, cy, side, n) {
+    const { data, width: W, height: H } = img, scale = side / n, reach = Math.max(1, scale), x = new Float32Array(3 * n * n);
+    const taps = (from) => Array.from({ length: n }, (_, i) => { const c = from + (i + 0.5) * scale, a = Math.floor(c - reach + 0.5), b = Math.floor(c + reach + 0.5), w = []; let t = 0; for (let j = a; j < b; j++) { const v = Math.max(0, 1 - Math.abs((j + 0.5 - c) / reach)); w.push(v); t += v; } return { a, w: w.map((v) => v / t) }; });
+    const across = taps(cx - side / 2), down = taps(cy - side / 2), y0 = down[0].a, rows = down[n - 1].a + down[n - 1].w.length - y0, mid = new Float32Array(rows * n * 3);
+    for (let r = 0; r < rows; r++) { const y = Math.max(0, Math.min(H - 1, y0 + r)); for (let i = 0; i < n; i++) { const { a, w } = across[i]; for (let j = 0; j < w.length; j++) { const p = (y * W + Math.max(0, Math.min(W - 1, a + j))) * 4; for (let c = 0; c < 3; c++) mid[(r * n + i) * 3 + c] += w[j] * data[p + c]; } } }
+    for (let i = 0; i < n; i++) { const { a, w } = down[i]; for (let j = 0; j < w.length; j++) for (let k = 0; k < n; k++) for (let c = 0; c < 3; c++) x[(c * n + i) * n + k] += w[j] * mid[((a - y0 + j) * n + k) * 3 + c]; }
+    for (let p = 0; p < x.length; p++) x[p] = x[p] / 127.5 - 1;
+    return x;
   }
-  function differ(a, b) {
-    let c = 0, e = 0; const n = HALF * HALF;
-    for (let k = 0; k < 3; k++) for (let p = 0; p < n; p++) c += Math.abs(a.colour[k][p] - b.colour[k][p]);
-    for (let o = 0; o < 8; o++) for (let p = 0; p < n; p++) e += a.edges[o][p] * b.edges[o][p];
-    return c / (3 * n) + 0.4 * (1 - e) + 0.15 * Math.abs(a.ratio - b.ratio);
-  }
-  function emojiNamer(sprites, own) {
-    const packs = new Map();
-    return (img, box, back, sure = false) => {
-      const key = back.map((v) => Math.round(v / 12)).join();
-      if (!packs.has(key)) packs.set(key, [sprites, own].map((art) => art.map((t) => { const b = trim(t, back); return b && { char: t.char, d: describe(t, b, back) }; }).filter(Boolean)));
-      const [open, mine] = packs.get(key), q = describe(img, box, null);
-      const exact = mine.map((t) => ({ char: t.char, v: differ(q, t.d) })).sort((a, b) => a.v - b.v);
-      if (exact.length > 1 && exact[0].v < 0.13) { const next = exact.find((t) => t.char !== exact[0].char); if (!next || next.v > exact[0].v * 1.08) return exact[0].char; }
-      const by = new Map(); for (const t of open) { const v = differ(q, t.d); by.has(t.char) ? by.get(t.char).push(v) : by.set(t.char, [v]); }
-      // Skin tones share a name, so only the three nearest pictures of each count.
-      const list = [...by].map(([char, v]) => { v.sort((a, b) => a - b); const near = v.slice(0, 3); return { char, v: near[0] / 2 + near.reduce((x, y) => x + y, 0) / near.length / 2 }; }).sort((a, b) => a.v - b.v);
-      return list.length > 1 && list[0].v < (sure ? 0.3 : 0.42) && list[1].v > list[0].v * (sure ? 1.2 : 1.11) ? list[0].char : null;
+  /* A name only when the model is sure enough. It also knows what is not an emoji (icons, avatars, letters), and those are dropped. */
+  const MODEL = "emoji-net.bin", SURE = 0.75, NOT = "not an emoji";
+  // Plain signs and shapes: in a chat app these are buttons, badges and ticks far more often than emoji.
+  const SIGN = /^[\u00a9\u00ae\u2122\u2139\u24c2\u2194-\u21aa\u2714\u2716\u25aa-\u25fe\u2b05-\u2b1c\u2b55\u2934\u2935\u2795-\u2797\u3030\u26aa\u26ab]|^[\u{1f534}-\u{1f53d}\u{1f7e0}-\u{1f7eb}]/u;
+  function emojiNamer(net) {
+    const chance = (l) => { const top = Math.max(...l), by = new Map(); let all = 0; for (let c = 0; c < l.length; c++) { const v = Math.exp(l[c] - top); all += v; by.set(net.classes[c], (by.get(net.classes[c]) || 0) + v); } return [...by].map(([char, v]) => [char, v / all]).sort((p, q) => q[1] - p[1]); };
+    return (img, { x0, y0, x1, y1 }, quick = false) => {
+      const side = Math.max(x1 - x0, y1 - y0), look = (zoom, dx = 0, dy = 0) => net.run(cutOut(img, (x0 + x1) / 2 + dx * side, (y0 + y1) / 2 + dy * side, side * zoom, net.size));
+      let l = look(1.12), list = chance(l);
+      // Not certain at first sight: look again a little closer, wider and to the sides.
+      if (!quick && list[0][1] < 0.85) { for (const o of [look(1), look(1.26), look(1.12, 0.05, 0.05), look(1.12, -0.05, -0.05)]) for (let c = 0; c < l.length; c++) l[c] += o[c]; for (let c = 0; c < l.length; c++) l[c] /= 5; list = chance(l); }
+      // A flat or narrow box may hold only part of the emoji: the rest is to one side of it.
+      const w = x1 - x0, h = y1 - y0, off = (1 - Math.min(w, h) / side) / 2;
+      if (!quick && off > 0.08 && list[0][1] < 0.6) for (const sign of [-1, 1]) { const other = chance(w > h ? look(1.12, 0, sign * off) : look(1.12, sign * off, 0)); if (other[0][0] !== NOT && other[0][1] > Math.max(0.6, list[0][1])) list = other; }
+      // "Not an emoji" has to win clearly. Otherwise the emoji are compared with each other.
+      const not = (list.find((c) => c[0] === NOT) || [0, 0])[1], [first, second] = list.filter((c) => c[0] !== NOT), sure = first[1] / (1 - not + 1e-9);
+      if (not > 0.85 || (quick && not > first[1]) || (not > first[1] && sure < 0.5) || (SIGN.test(first[0]) && first[1] < 0.97)) return { char: NOT, sure: 0, next: 0, not, none: true };
+      return { char: first[0], sure: not > first[1] ? sure * 0.9 : first[1], next: second[1], none: false };
     };
   }
   function nameEmoji(img, shot, namer) {
-    for (const a of shot.parts) for (const e of a.emoji) {
-      const box = { x0: Math.floor(e.x0) + a.X0, y0: Math.floor(e.y0) + a.Y0, x1: Math.ceil(e.x1) + a.X0 + (e.whole ? 1 : 0), y1: Math.ceil(e.y1) + a.Y0 + (e.whole ? 1 : 0) };
-      e.char = namer(img, box, a.kind === "bubble" ? a.box.color : shot.page ? shot.page.color : [255, 255, 255], a.kind === "loose" && a.emoji.length < 2);
+    const sizes = shot.parts.filter((a) => a.kind === "bubble").flatMap((a) => a.emoji.map((e) => ({ x0: e.x0 + a.X0, y0: e.y0 + a.Y0, x1: e.x1 + a.X0, y1: e.y1 + a.Y0 }))).filter((b) => { const q = namer(img, b); return !q.none && q.sure > 0.8; }).map((b) => Math.max(b.x1 - b.x0, b.y1 - b.y0)), usual = sizes.length > 2 ? median(sizes) : -1;
+    for (const a of shot.parts) {
+      for (const e of a.emoji) {
+        const box = { x0: e.x0 + a.X0, y0: e.y0 + a.Y0, x1: e.x1 + a.X0 + (e.whole ? 1 : 0), y1: e.y1 + a.Y0 + (e.whole ? 1 : 0) }, r = namer(img, box);
+        // As large as the emoji around it and in a line of text: an emoji all the same, even if it cannot be named.
+        if (r.none && r.not < 0.7 && a.kind === "bubble" && Math.abs(Math.max(e.x1 - e.x0, e.y1 - e.y0) - usual) < usual * 0.12 && a.lines.some((l) => l.y0 < (e.y0 + e.y1) / 2 && l.y1 > (e.y0 + e.y1) / 2 && a.marks.filter((m) => !m.gone && m.y0 >= l.y0 && m.y1 <= l.y1).length > 3)) r.none = false;
+        e.none = r.none; e.sure = r.sure; e.char = !r.none && r.sure > (r.sure > r.next * 5 ? 0.25 : r.sure > r.next * 3 ? 0.4 : 0.6) && r.sure > r.next * 2 ? r.char : null; // a clear lead counts for more than a high score
+      }
+      a.emoji = a.emoji.filter((e) => !e.none);
+    }
+    // Large emoji above a bubble that wallpaper hid from looseEmoji.
+    for (const a of shot.parts.filter((p) => p.kind === "label")) {
+      const big = a.emoji.filter((e) => e.char && e.sure > 0.8 && e.y1 - e.y0 > shot.x * 2.6); if (!big.length) continue;
+      const k = shot.small.k, x0 = Math.min(...big.map((e) => e.x0)) + a.X0, x1 = Math.max(...big.map((e) => e.x1)) + a.X0, y0 = Math.min(...big.map((e) => e.y0)) + a.Y0, y1 = Math.max(...big.map((e) => e.y1)) + a.Y0;
+      if (shot.parts.some((p) => p.kind === "loose" && p.Y0 < y1 && p.Y0 + p.h > y0)) continue;
+      a.emoji = a.emoji.filter((e) => !big.includes(e));
+      shot.parts.push({ kind: "loose", X0: x0, Y0: y0, w: x1 - x0, h: y1 - y0, emoji: big.sort((p, q) => p.x0 - q.x0), marks: [], lines: [], box: { x0: x0 / k, x1: x1 / k, y0: y0 / k, y1: y1 / k } });
     }
   }
 
@@ -843,11 +982,11 @@
     return { data, width: b - a, height: h };
   }
   async function readScreenshot(img, recognise, art = null) {
-    img = crop(img);
+    img = crop(img); const namer = art ? await art() : null;
     let last = { messages: [], text: "", doubtful: [], emoji: 0, garbled: false };
     for (const plain of [false, true]) {
-      const shot = layout(img, plain); if (!shot) continue;
-      if (art && shot.parts.some((a) => a.emoji.length)) { const namer = await art(); if (namer) nameEmoji(img, shot, namer); }
+      const shot = layout(img, plain, namer); if (!shot) continue;
+      if (namer) nameEmoji(img, shot, namer);
       const heard = await recognise(shot), garbled = guesswork(heard), now = { ...read(img, shot, heard), garbled }, size = (r) => r.text.replace(/[^\p{L}]/gu, "").length;
       // One or two letters are more likely an icon than a chat, so the whole screen gets a second look.
       if (shot.mode === "page") return size(now) > size(last) * 3 || !last.messages.length ? now : last;
@@ -861,12 +1000,13 @@
     const real = words.filter((w) => /\p{L}{2}/u.test(w.text || "")); return real.length > 4 && real.filter((w) => w.confidence >= 70).length < real.length / 2;
   }
 
-  /* As a web worker, so a phone stays responsive. The page sends pixels and answers two questions: what does this cleaned
-     picture say ("page"), and what do emoji look like ("art"). Nothing here touches the network. */
+  /* As a web worker, so a phone stays responsive. The page sends pixels and answers one question: what
+     does this cleaned picture say. The only thing loaded here is the emoji model, from this site. */
   if (typeof document === "undefined" && typeof importScripts === "function") {
-    const waiting = new Map(); let asked = 0, art = null;
+    const waiting = new Map(); let asked = 0, model = null;
     const ask = (type, body, move = []) => new Promise((resolve, reject) => { waiting.set(++asked, { resolve, reject }); postMessage({ type, id: asked, ...body }, move); });
-    const namer = () => art || (art = ask("art", { sprite: SPRITE.file, own: OWN }).then((a) => a && emojiNamer(spriteArt(a.sprite), a.own ? spriteArt(a.own, OWN) : [])));
+    // Without the model the text is still read, and emoji stay "[emoji]".
+    const namer = () => model || (model = fetch(MODEL).then((r) => { if (!r.ok) throw new Error("model"); return r.arrayBuffer(); }).then((b) => emojiNamer(emojiNet(b))).catch(() => { model = null; return null; }));
     self.onmessage = async ({ data: m }) => {
       if (m.type === "answer") { const w = waiting.get(m.id); waiting.delete(m.id); return m.error ? w.reject(new Error(m.error)) : w.resolve(m.value); }
       try {
@@ -876,5 +1016,5 @@
     };
   }
 
-  return { readScreenshot, emojiNamer, spriteArt, SPRITE, OWN, layout };
+  return { readScreenshot, emojiNamer, emojiNet, cutOut, layout };
 });

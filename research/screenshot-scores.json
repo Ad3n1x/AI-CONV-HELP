@@ -1,0 +1,8 @@
+{
+  "note": "The last row is the fair test, though it is only six pictures: each was read once, before anything was adjusted to it. The first two rows were used to improve the reader, so they flatter it.",
+  "sets": [
+    { "name": "28 drawn copies of chat apps", "messages": 193, "perfect": 193, "emoji": 105, "right": 105, "wrong": 0 },
+    { "name": "58 real screenshots", "messages": 445, "perfect": 376, "emoji": 326, "right": 295, "wrong": 6 },
+    { "name": "6 real ones on first sight", "messages": 49, "perfect": 41, "emoji": 26, "right": 21, "wrong": 0 }
+  ]
+}

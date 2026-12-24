@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>How Cuewise reads emotion in text, and how accurate it is</title>
+  <meta name="description" content="What Cuewise looks for in a chat, what stated, strong and possible mean, test results including the misses, and where your text goes.">
+  <link rel="canonical" href="https://ai-conv-help.vercel.app/how-it-works">
+  <meta name="robots" content="max-image-preview:large">
+  <meta name="theme-color" content="#eef1ee" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1613" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta property="og:site_name" content="Cuewise">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://ai-conv-help.vercel.app/how-it-works">
+  <meta property="og:title" content="How Cuewise reads emotion in text, and how accurate it is">
+  <meta property="og:description" content="What Cuewise looks for in a chat, what stated, strong and possible mean, test results including the misses, and where your text goes.">
+  <meta property="og:image" content="https://ai-conv-help.vercel.app/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A chat marked up by Cuewise: “I'm just disappointed” is highlighted as disappointment, stated.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" href="/fonts/atkinson-hyperlegible-next-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Article","@id":"https://ai-conv-help.vercel.app/how-it-works#article","headline":"How Cuewise reads emotion in text, and how accurate it is","description":"What Cuewise looks for in a chat, what stated, strong and possible mean, test results including the misses, and where your text goes.","url":"https://ai-conv-help.vercel.app/how-it-works","mainEntityOfPage":"https://ai-conv-help.vercel.app/how-it-works","image":"https://ai-conv-help.vercel.app/share.png","datePublished":"2026-12-23","dateModified":"2026-12-23","inLanguage":"en","author":{"@type":"Person","@id":"https://ai-conv-help.vercel.app/#maker","name":"AD3N1X","url":"https://github.com/Ad3n1x"},"publisher":{"@type":"Person","@id":"https://ai-conv-help.vercel.app/#maker","name":"AD3N1X","url":"https://github.com/Ad3n1x"},"about":"Emotion detection in text messages","isPartOf":{"@id":"https://ai-conv-help.vercel.app/#site"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Cuewise","item":"https://ai-conv-help.vercel.app/"},{"@type":"ListItem","position":2,"name":"How Cuewise reads emotion in text, and how accurate it is","item":"https://ai-conv-help.vercel.app/how-it-works"}]}]}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <a class="brand" href="/">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="var(--accent)"/><path d="M9 10h22v15H18l-6 5v-5H9z" fill="var(--on-accent)"/><path d="M13 18.5h12" stroke="var(--neg)" stroke-width="5"/></svg>
+      <span>Cuewise <small>by AD3N1X</small></span>
+    </a>
+    <a class="btn quiet" href="/">Read a chat</a>
+  </header>
+
+  <main id="main" class="page">
+    <header class="intro">
+      <h1>How Cuewise reads a chat, and how often it is right</h1>
+      <p class="lede">Cuewise looks for wording that people usually label with a feeling, shows you the exact words, and says how sure it is. It cannot know what someone feels, and it stays silent when the words don't show it.</p>
+    </header>
+
+    <section class="prose">
+      <h2>What it looks at</h2>
+      <p><b>Named feelings.</b> “I'm disappointed” is taken at face value, and so is “I'm not angry”.</p>
+      <p><b>Phrases.</b> “I miss you”, “leave me alone” and Pidgin such as “I dey vex” have a usual meaning.</p>
+      <p><b>Emoji.</b> All 1,792 are recognised in pasted text. 241 have a meaning attached, and the ones that go both ways are marked as unclear unless the words settle it. <a href="/emoji-meanings">See the list</a>.</p>
+      <p><b>Everything else.</b> A small model trained on 43,410 labelled comments compares the wording with messages people have already rated.</p>
+      <p>Requests for space, threats and signs of self-harm are checked first, and they override everything else.</p>
+    </section>
+
+    <section class="prose">
+      <h2>How often it is right</h2>
+      <p>We tested it on 5,427 comments it was not trained on. We looked at those scores while designing it, so treat them as slightly generous.</p>
+      <div class="scroll" role="region" aria-label="Accuracy by strength" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">What it says</th><th scope="col">What it means</th><th scope="col">Matched the raters</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Stated</th><td>They name the feeling</td><td>78%</td></tr>
+            <tr><th scope="row">Strong</th><td>The words clearly lean that way</td><td>82%</td></tr>
+            <tr><th scope="row">Possible</th><td>One fair reading</td><td>52%</td></tr>
+            <tr><th scope="row">No mark</th><td>No clear emotion</td><td>38% of comments</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>On scripted TV dialogue, which it never saw, “strong” was right 51% of the time and it found no clear emotion in 55% of lines. Spoken-style lines with no context are much harder.</p>
+    </section>
+
+    <section class="prose">
+      <h2>Screenshots and the emoji in them</h2>
+      <p>The reader works out who said what from the bubbles, reads the letters, and then names the emoji by their picture.</p>
+      <div class="scroll" role="region" aria-label="Screenshot results" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Test pictures</th><th scope="col">Messages read perfectly</th><th scope="col">Emoji named right</th><th scope="col">Named wrong</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">28 drawn copies of chat apps</th><td>193 of 193</td><td>105 of 105</td><td>0</td></tr>
+            <tr><th scope="row">58 real screenshots</th><td>376 of 445</td><td>295 of 326</td><td>6</td></tr>
+            <tr><th scope="row">6 real ones on first sight</th><td>41 of 49</td><td>21 of 26</td><td>0</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The last row is the fair test, though it is only six pictures: each was read once, before anything was adjusted to it. The first two rows were used to improve the reader, so they flatter it. An emoji it cannot settle stays as [emoji], so you can fill it in.</p>
+      <p>It reads English letters only. Busy wallpapers, tiny pictures and heavy compression lose words.</p>
+    </section>
+
+    <section class="prose">
+      <h2>Where your text goes</h2>
+      <p>Nowhere, unless you ask. The reading and the screenshot reader run in your browser. The optional AI reading is off by default; if you turn it on, the chat is sent to the AI service named beside the switch, with speaker names, phone numbers, emails and links hidden first. Cuewise saves nothing you paste.</p>
+    </section>
+
+    <section class="prose">
+      <h2>What it will not tell you</h2>
+      <p>Whether someone likes you, is lying, or will leave. Text does not hold that, and a tool that says otherwise is guessing. It can also miss hints of danger, so if a message worries you, ask the person directly.</p>
+      <p>Cuewise is free and <a href="https://github.com/Ad3n1x/AI-CONV-HELP">its code is public</a>, including the tests behind these numbers.</p>
+      <p><a class="btn primary" href="/">Read a chat</a></p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <nav aria-label="More about Cuewise"><a href="/">Read a chat</a><a href="/how-it-works">How it works</a><a href="/emoji-meanings">Emoji meanings</a><a href="https://github.com/Ad3n1x/AI-CONV-HELP">Source code</a></nav>
+    <p>Cuewise reads words, not minds. It can be wrong, so trust your own judgement. If someone may be at risk, <a href="https://findahelpline.com" rel="noopener noreferrer" target="_blank">find a helpline</a>.</p>
+  </footer>
+</body>
+</html>

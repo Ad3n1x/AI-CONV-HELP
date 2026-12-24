@@ -71,16 +71,40 @@ test("a recogniser that fails is reported, not swallowed", async () => {
 
 test("the screenshot reader has no way to send a picture anywhere", () => {
   const code = fs.readFileSync(path.join(__dirname, "../screenshot.js"), "utf8");
-  assert.doesNotMatch(code, /\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|importScripts\s*\(|process\.env/);
+  // One request only: a plain download of the emoji model, with nothing attached to it.
+  assert.deepEqual(code.match(/\bfetch\b[^;]{0,14}/g).map((c) => c.slice(0, 13)), ["fetch(MODEL)."]); assert.match(code, /const MODEL = "emoji-net\.bin"/);
+  assert.doesNotMatch(code, /XMLHttpRequest|WebSocket|sendBeacon|EventSource|importScripts\s*\(|process\.env/);
   const app = fs.readFileSync(path.join(__dirname, "../app.js"), "utf8"), part = app.slice(app.indexOf("async function pixels"), app.indexOf("/* ---------- Reading ---------- */"));
   assert.ok(part.length > 2000); assert.doesNotMatch(part, /\bfetch\s*\(|XMLHttpRequest|sendBeacon/);
 });
 
-test("the emoji pictures match the list that names them", () => {
-  const file = fs.readFileSync(path.join(__dirname, "../emoji-sprites.webp")); assert.equal(file.toString("latin1", 8, 12), "WEBP");
-  // The picture holds three emoji sets, one after the other, in rows of `across` cells.
-  const { cell, across, sets, order } = S.SPRITE, chunk = file.toString("latin1", 12, 16); let w, h;
-  if (chunk === "VP8X") { w = 1 + file.readUIntLE(24, 3); h = 1 + file.readUIntLE(27, 3); }
-  else { assert.equal(chunk, "VP8L"); const bits = file.readUInt32LE(21); w = 1 + (bits & 0x3fff); h = 1 + ((bits >>> 14) & 0x3fff); }
-  assert.equal(w, cell * across); assert.equal(h, cell * Math.ceil(order.length / across) * sets);
+
+/* The emoji network itself, on shapes drawn here: no emoji pictures are kept in the repository. */
+const weights = fs.readFileSync(path.join(__dirname, "../emoji-net.bin"));
+const NAMER = S.emojiNamer(S.emojiNet(weights.buffer.slice(weights.byteOffset, weights.byteOffset + weights.length)));
+function heart(data, width, cx, cy, r, colour) {
+  for (let y = Math.floor(cy - r * 1.3); y < cy + r * 1.3; y++) for (let x = Math.floor(cx - r * 1.3); x < cx + r * 1.3; x++) {
+    let hit = 0; for (const [i, j] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) { const u = (x + i - cx) / r * 1.15, v = -(y + j - cy) / r * 1.15 + 0.1; if ((u * u + v * v - 1) ** 3 - u * u * v ** 3 <= 0) hit++; }
+    for (let c = 0; c < 3 && hit; c++) { const p = (y * width + x) * 4 + c; data[p] = data[p] * (1 - hit / 4) + colour[c] * hit / 4; }
+  }
+}
+
+test("the emoji network names a drawn heart by its colour and turns down plain shapes", () => {
+  const box = { x0: 20, y0: 20, x1: 60, y1: 60 };
+  for (const [name, colour] of [["❤️", [221, 46, 68]], ["💙", [58, 134, 245]], ["💚", [60, 180, 75]]]) for (const page of [WHITE, BLACK]) {
+    const s = screen(80, 80, page); heart(s.img.data, 80, 40, 40, 20, colour);
+    const r = NAMER(s.img, box); assert.equal(r.char, name); assert.ok(r.sure > 0.6, `${name} ${r.sure}`);
+  }
+  const blank = screen(80, 80, WHITE); assert.ok(NAMER(blank.img, box).none, "an empty square is not an emoji");
+});
+
+test("emoji in a message are named with the network and left as [emoji] without it", async () => {
+  const draw = () => {
+    const s = screen(720, 700, WHITE);
+    s.bubble(24, 200, 380, 254, GREY, BLACK, [5, 4, 6]); s.bubble(420, 290, 696, 344, BLUE, WHITE, [4, 7]); s.bubble(24, 380, 330, 434, GREY, BLACK, [6, 5]);
+    heart(s.img.data, 720, 290, 407, 17, [221, 46, 68]); return s;
+  };
+  const named = await S.readScreenshot(draw().img, recognise, async () => NAMER), plain = await read(draw());
+  assert.equal(named.text.split("\n")[2], "Them: ffffff eeeee ❤️"); assert.equal(named.emoji, 0);
+  assert.equal(plain.text.split("\n")[2], "Them: ffffff eeeee [emoji]"); assert.equal(plain.emoji, 1);
 });
