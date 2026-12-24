@@ -11,6 +11,9 @@
 
   /* ---------- Text ---------- */
   // A long export can be many megabytes, and only its end will be used.
+  /* Windows letters. Some versions of Node leave the curly quotes and dashes (0x80 to 0x9f) undecoded, so they are put in here. */
+  const CURLY = "\u20ac\x81\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\x8d\u017d\x8f\x90\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\x9d\u017e\u0178";
+  const western = (bytes) => new TextDecoder("windows-1252").decode(bytes).replace(/[\x80-\x9f]/g, (c) => CURLY[c.charCodeAt(0) - 128]);
   function decode(bytes, tail = false) {
     const cut = tail && bytes.length > TAIL, at = (n) => bytes[n];
     const wide = at(0) === 0xff && at(1) === 0xfe ? "utf-16le" : at(0) === 0xfe && at(1) === 0xff ? "utf-16be" : null;
@@ -19,7 +22,7 @@
     if (cut) { let from = bytes.length - TAIL; if (kind) from -= from % 2; else while (from < bytes.length && bytes[from - 1] !== 10) from++; bytes = bytes.subarray(from); }
     let text;
     if (kind) { text = new TextDecoder(kind).decode(bytes); if (cut) text = text.slice(text.indexOf("\n") + 1); }
-    else try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { text = new TextDecoder("windows-1252").decode(bytes); }
+    else try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { text = western(bytes); }
     return text.replace(/^\ufeff/, "").replace(/\r\n?|[\u2028\u2029\u0085]/g, "\n");
   }
   const garbage = (text) => { const some = text.slice(0, 20000); return (some.match(/[\u0000-\u0008\u000e-\u001f\ufffd]/g) || []).length > Math.max(2, some.length * 0.01); };
@@ -208,7 +211,7 @@
     const hidden = new Set(["fonttbl", "colortbl", "stylesheet", "info", "pict", "object", "header", "footer", "headerl", "headerr", "headerf", "footerl", "footerr", "footerf", "listtable", "listoverridetable", "rsidtbl", "generator", "themedata", "datastore", "xmlnstbl", "fldinst", "footnote", "annotation", "latentstyles", "filetbl", "revtbl"]);
     const signs = { par: "\n", line: "\n", sect: "\n", page: "\n", row: "\n", cell: " ", tab: " ", emdash: "\u2014", endash: "\u2013", lquote: "\u2018", rquote: "\u2019", ldblquote: "\u201c", rdblquote: "\u201d", bullet: "\u2022", emspace: " ", enspace: " " };
     let out = "", state = { off: false, uc: 1 }, left = 0, page = "windows-1252", bytes = []; const stack = [], parts = /\\'([\da-f]{2})|\\([a-z]+)(-?\d+)? ?|\\([^a-z])|([{}])|([\r\n]+)|([^\\{}\r\n]+)/gi;
-    const flush = () => { if (!bytes.length) return; let d; try { d = new TextDecoder(page); } catch { d = new TextDecoder("windows-1252"); } out += d.decode(Uint8Array.from(bytes)); bytes = []; };
+    const flush = () => { if (!bytes.length) return; let d; try { d = new TextDecoder(page); } catch { d = null; } const b = Uint8Array.from(bytes); out += !d || d.encoding === "windows-1252" ? western(b) : d.decode(b); bytes = []; };
     const add = (t) => { flush(); if (!state.off) out += t; };
     for (let m; (m = parts.exec(source));) {
       if (m[5] === "{") { flush(); stack.push({ ...state }); left = 0; } else if (m[5] === "}") { flush(); state = stack.pop() || { off: false, uc: 1 }; left = 0; }
@@ -236,7 +239,7 @@
     const list = await file.bytes(from, from + length), entries = []; let budget = UNZIPPED * 2;
     for (let i = 0, n = 0; n < count && i + 46 <= list.length && u32(list, i) === 0x02014b50; n++) {
       const flags = u16(list, i + 8), method = u16(list, i + 10), nameLength = u16(list, i + 28), extra = u16(list, i + 30), note = u16(list, i + 32), raw = list.subarray(i + 46, i + 46 + nameLength);
-      let packed = u32(list, i + 20), full = u32(list, i + 24), where = u32(list, i + 42), name; try { name = new TextDecoder("utf-8", { fatal: true }).decode(raw); } catch { name = new TextDecoder("windows-1252").decode(raw); }
+      let packed = u32(list, i + 20), full = u32(list, i + 24), where = u32(list, i + 42), name; try { name = new TextDecoder("utf-8", { fatal: true }).decode(raw); } catch { name = western(raw); }
       for (let j = i + 46 + nameLength, stop = j + extra; j + 4 <= stop; j += 4 + u16(list, j + 2)) if (u16(list, j) === 1) { let k = j + 4; if (full === 0xffffffff) { full = u64(list, k); k += 8; } if (packed === 0xffffffff) { packed = u64(list, k); k += 8; } if (where === 0xffffffff) where = u64(list, k); }
       i += 46 + nameLength + extra + note; name = name.replace(/\\/g, "/");
       if (!name.endsWith("/")) entries.push({ name, size: full, locked: !!(flags & 1), async bytes(limit = UNZIPPED) {
@@ -309,7 +312,7 @@
     if (kind === "zip" || kind === "docx" || kind === "odt" || kind === "xlsx") throw fail(BROKEN);
     // JSON has to be whole. Of anything else the end is enough, unless markup would be cut.
     const bytes = await (kind === "json" || kind === "html" || kind === "htm" || kind === "rtf" || file.size <= TAIL ? all() : file.bytes(0, 2).then(async (mark) => { if (mark[0] >= 0xfe) return all(); const from = Math.max(0, file.size - TAIL - 4096); return file.bytes(from, file.size); }));
-    if (starts(bytes, 0x7b, 0x5c, 0x72, 0x74, 0x66)) return rtf(new TextDecoder("windows-1252").decode(bytes));
+    if (starts(bytes, 0x7b, 0x5c, 0x72, 0x74, 0x66)) return rtf(western(bytes));
     const text = decode(bytes, !/^(?:json|html?|rtf)$/.test(kind)); if (garbage(text)) throw fail("This kind of file can't be opened. Use TXT, DOCX, PDF, ZIP or a screenshot.");
     if (kind === "json" || (/^\s*[[{]/.test(text) && /[\]}]\s*$/.test(text) && kind !== "txt" && kind !== "md")) return pick(json(text).threads.map((t) => ({ name: t.name || base(file.name), open: async () => name(t.messages) })));
     if (/^html?$/.test(kind) || /^\s*<(?:!doctype html|html)\b/i.test(text)) return html(text);
