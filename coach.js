@@ -23,6 +23,7 @@
     const top = only || r.overall.find((e) => !e.past && e.tier !== "possible");
     if (top) {
       const e = top.emotion;
+      if (e === "approval" && top.basis === "emoji") return "plain"; // a thumbs up is an answer, not a mood
       if (e === "remorse") return "apology";
       if (["anger", "annoyance", "disapproval", "disgust", "disappointment"].includes(e)) return "tension";
       if (e === "grief") return "loss";
@@ -43,7 +44,7 @@
     const s = situation(r), l = r.latest, top = l && l.emotions[0];
     const who = l && l.who && l.who !== "You" ? l.who : "The writer", they = who === "Them" ? "They" : who;
     const parts = [];
-    const lead = (e) => e.tier === "stated" ? they + " say" + (they === "They" ? "" : "s") + " it directly: " + q(e.quote) + "." : "The wording " + (e.tier === "strong" ? "clearly leans towards " : "could suggest ") + lower(e.label) + ": " + q(e.quote) + ".";
+    const lead = (e) => e.tier === "stated" ? they + " say" + (they === "They" ? "" : "s") + " it directly: " + q(e.quote) + "." : (e.basis === "emoji" ? "The emoji " : "The wording ") + (e.tier === "strong" ? "clearly leans towards " : "could suggest ") + lower(e.label) + ": " + q(e.quote) + ".";
     let title;
     if (s === "safety" && r.selfHarm.mine) { title = "Your own words come first here"; parts.push("You wrote " + q(r.selfHarm.quote) + ". If any part of that is true right now, please do not handle it alone. Tell someone you trust today, or contact your local emergency number or a crisis line. findahelpline.com lists free, confidential ones by country. The reply can wait."); }
     else if (s === "safety" && r.selfHarm.soft) { title = "This could be serious. Ask, don't guess."; parts.push(q(r.selfHarm.quote) + " is sometimes just an expression, and sometimes it is not. The text cannot tell you which, so ask them directly whether they are safe. If there is any doubt, stay in touch and bring in a trusted person or a local crisis service. findahelpline.com lists crisis lines by country."); }
@@ -57,9 +58,10 @@
         parts.push(lead(top));
         const next = l.emotions[1]; if (next) parts.push((next.tier === "possible" ? "There may also be " : "There is also ") + lower(next.label) + " in " + q(next.quote) + ".");
       } else if (r.noncommittal && r.noncommittal.latest) { title = "No firm answer yet"; parts.push(q(r.noncommittal.quote) + " leaves it open. It is neither a yes nor a no."); }
-      else if ((r.unclear && r.unclear.latest) || (r.sarcasm && r.sarcasm.latest)) { const u = (r.sarcasm && r.sarcasm.latest && r.sarcasm) || r.unclear; title = "The words fit more than one feeling"; parts.push(u === r.sarcasm ? q(u.quote) + " can be sincere or sarcastic. Tone of voice would settle it; text does not." : u.why); }
+      else if ((r.unclear && r.unclear.latest) || (r.sarcasm && r.sarcasm.latest)) { const u = (r.sarcasm && r.sarcasm.latest && r.sarcasm) || r.unclear; const icon = u !== r.sarcasm && (l.icons || []).find((e) => u.quote.startsWith(e.char)); title = icon ? "The emoji fits more than one feeling" : "The words fit more than one feeling"; parts.push(u === r.sarcasm ? q(u.quote) + " can be sincere or sarcastic. Tone of voice would settle it; text does not." : (icon ? q(u.quote) + " is the " + icon.name + ". " : "") + u.why); }
+      else if ((l.icons || []).length && !/[\p{L}\p{N}]/u.test(l.text.replace(/[0-9]\ufe0f?\u20e3/g, ""))) { title = "No clear feeling in this emoji"; parts.push("The latest message is only " + [...new Set(l.icons.map((e) => e.char + " (" + e.name + ")"))].slice(0, 4).join(", ") + ". " + (l.icons.length > 1 ? "They do" : "It does") + " not point to a feeling, and Cuewise will not guess at one."); }
       else { title = "No clear emotion in this wording"; parts.push("The latest message reads as " + (l.flags.question ? "a question" : "information") + ". Nothing in the words points strongly to a feeling, and Cuewise will not guess at one."); }
-      if (top && s !== "unclear" && r.unclear && r.unclear.latest) parts.push("The last line, " + q(shorten(l.text)) + ", does not settle anything by itself, so read it together with what came before.");
+      if (top && s !== "unclear" && r.unclear && r.unclear.latest) parts.push((l.icons || []).some((e) => r.unclear.quote.startsWith(e.char)) ? "About " + q(r.unclear.quote) + ": " + r.unclear.why.replace(/^This emoji/, "it").replace(/^It/, "it").replace(/^The words/, "the words") : "The last line, " + q(shorten(l.text)) + ", does not settle anything by itself, so read it together with what came before.");
       if (l.denied.length) parts.push("They say they are not " + l.denied.map((d) => d.word.toLowerCase()).join(" or ") + " (" + q(l.denied[0].quote) + "), so take that at face value first.");
       if (l.secondHand.length) parts.push(q(l.secondHand[0].quote) + " is about someone else's feelings, so it is not counted as theirs.");
       const earlier = r.overall.find((e) => !(l.turn || [l.i]).includes(e.message) && e.tier !== "possible" && !e.past && !l.emotions.some((x) => x.emotion === e.emotion));

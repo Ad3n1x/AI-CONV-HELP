@@ -56,17 +56,24 @@ function friends(dir) {
   return run(rows, (e) => to[e.emotion]);
 }
 
-/* Every hand-written phrase and emoji rule on its own, over the training split (rules are not trained). */
+/* Every hand-written phrase on its own, over the training split (rules are not trained). */
 function audit(dir) {
   const names = fs.readFileSync(path.join(dir, "emotions.txt"), "utf8").trim().split("\n");
   const rows = fs.readFileSync(path.join(dir, "train.tsv"), "utf8").trim().split("\n").map((l) => { const [t, ids] = l.split("\t"); return [t.replace(/\u2019/g, "'"), ids.split(",").map((i) => names[+i])]; });
   const pairs = { anger: ["anger", "annoyance"], annoyance: ["annoyance", "anger"], grief: ["grief", "sadness"], sadness: ["sadness", "grief"], nervousness: ["nervousness", "fear"], fear: ["fear", "nervousness"] };
-  for (const [kind, list] of [["phrase", engine.rules.PHRASES], ["emoji", engine.rules.EMOJI]]) for (const [emotion, tier, re, note] of list) {
+  for (const [kind, list] of [["phrase", engine.rules.PHRASES]]) for (const [emotion, tier, re, note] of list) {
     const hits = rows.filter(([t]) => re.test(t));
     const right = hits.filter(([, g]) => emotion === "positive" || emotion === "negative" ? g.some((x) => x !== "neutral" && engine.polarity(x) === emotion) : g.some((x) => (pairs[emotion] || [emotion]).includes(x)));
     const tone = hits.filter(([, g]) => g.some((x) => x !== "neutral" && engine.polarity(x) === engine.polarity(emotion)));
     console.log([kind, emotion, tier, note || "", "n=" + hits.length, "right=" + pct(right.length, hits.length) + "%", "tone=" + pct(tone.length, hits.length) + "%", String(re).slice(0, 60)].join("  "));
   }
+  /* How raters labelled comments holding each emoji or typed face: the basis for the tones in emoji.js. */
+  const EMO = require("../emoji.js"), by = new Map();
+  for (const [t, g] of rows) for (const k of new Set(EMO.find(t).map((e) => (e.char.charCodeAt(0) < 128 ? "typed " : "") + e.key))) {
+    const s = by.get(k) || by.set(k, { n: 0, positive: 0, negative: 0 }).get(k); s.n++;
+    for (const p of ["positive", "negative"]) if (g.some((x) => x !== "neutral" && engine.polarity(x) === p)) s[p]++;
+  }
+  for (const [k, s] of [...by].sort((a, b) => b[1].n - a[1].n)) if (s.n >= 6) console.log(["emoji", k, "n=" + s.n, "positive=" + pct(s.positive, s.n) + "%", "negative=" + pct(s.negative, s.n) + "%"].join("  "));
 }
 
 const [, , go, emory, split] = process.argv;

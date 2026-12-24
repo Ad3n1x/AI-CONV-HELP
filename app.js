@@ -48,7 +48,7 @@
   // Fetch and unpack the model at the first sign of use, so the first reading does not stall the page.
   const warm = () => loadModel().then((ok) => { if (ok) (window.requestIdleCallback || setTimeout)(() => CuewiseEngine.readMessage("warming up, looking forward to it")); });
   for (const type of ["pointerdown", "focusin"]) $("form").addEventListener(type, warm, { once: true });
-  $("sampleBtn").addEventListener("click", () => { chat.value = SAMPLE; status(""); refreshSpeakers(); document.querySelector("input[name=goal][value=apologize]").checked = true; $("readBtn").focus(); notify("Example added. Press Read this chat."); });
+  $("sampleBtn").addEventListener("click", () => { chat.value = SAMPLE; status(""); showPicker(null); refreshSpeakers(); document.querySelector("input[name=goal][value=apologize]").checked = true; $("readBtn").focus(); notify("Example added. Press Read this chat."); });
 
   /* ---------- AI consent: name the services and say what they may do with the text ---------- */
   function showConsent() {
@@ -67,31 +67,29 @@
   consent.checked = false;
   fetch("api/status").then((r) => r.ok ? r.json() : null).then((s) => { state.services = s && Array.isArray(s.providers) ? s.providers : []; }).catch(() => {}).finally(showConsent);
 
-  /* ---------- Screenshots ---------- */
+  /* ---------- Files: documents.js opens documents, screenshot.js reads pictures ---------- */
+  const isPicture = (f) => /^image\/(png|jpeg|webp)$/.test(f.type);
+  $("shotInput").accept = CuewiseDocs.ACCEPT;
   $("shotBtn").addEventListener("click", () => $("shotInput").click());
-  $("shotInput").addEventListener("change", (e) => { readScreenshots([...e.target.files]); e.target.value = ""; });
-  const images = (data) => [...(data && data.files || [])].filter((f) => f.type.startsWith("image/"));
-  chat.addEventListener("paste", (e) => { const files = images(e.clipboardData); if (files.length) { e.preventDefault(); readScreenshots(files); } });
+  $("shotInput").addEventListener("change", (e) => { readFiles([...e.target.files]); e.target.value = ""; });
+  // Word and Excel put a picture of the copied text beside the text itself. The text is what was meant.
+  chat.addEventListener("paste", (e) => { const d = e.clipboardData, files = [...(d && d.files || [])]; if (files.length && !(d.getData("text/plain").trim() && files.every((f) => f.type.startsWith("image/")))) { e.preventDefault(); readFiles(files); } });
   const form = $("form");
   form.addEventListener("dragover", (e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); form.classList.add("drop"); } });
   form.addEventListener("dragleave", (e) => { if (!form.contains(e.relatedTarget)) form.classList.remove("drop"); });
-  form.addEventListener("drop", (e) => { form.classList.remove("drop"); if (e.dataTransfer.files.length) { e.preventDefault(); readScreenshots([...e.dataTransfer.files]); } });
+  form.addEventListener("drop", (e) => { form.classList.remove("drop"); if (e.dataTransfer.files.length) { e.preventDefault(); readFiles([...e.dataTransfer.files]); } });
 
   /* screenshot.js (a worker) finds the bubbles and emoji, Tesseract (another worker) reads the letters. Both run in this browser. */
   const canvasOf = (w, h) => { const c = make("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d", { willReadFrequently: true })]; };
-  async function pixels(src, limit = Infinity) {
-    const img = await new Promise((resolve) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => resolve(null); i.src = src; });
+  async function pixels(file, limit) {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((resolve) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => resolve(null); i.src = url; });
+    URL.revokeObjectURL(url);
     if (!img || !img.naturalWidth) return null;
     const k = Math.min(1, Math.sqrt(limit / (img.naturalWidth * img.naturalHeight))), w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k)), [, ctx] = canvasOf(w, h);
-    ctx.fillStyle = "#fff"; if (limit < Infinity) ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
     ctx.drawImage(img, 0, 0, w, h);
     const { data } = ctx.getImageData(0, 0, w, h); return { data, width: w, height: h };
-  }
-  function ownEmoji({ cell, across, order }) {
-    const [c, ctx] = canvasOf(cell * across, cell * Math.ceil(order.length / across));
-    ctx.font = Math.round(cell * 0.72) + "px 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    order.forEach((e, i) => ctx.fillText(e, (i % across + 0.5) * cell, (Math.floor(i / across) + 0.54) * cell));
-    const { data } = ctx.getImageData(0, 0, c.width, c.height); return { data, width: c.width, height: c.height };
   }
   let ocr = null, screens = null, onProgress = null;
   const NO_READER = "The screenshot reader could not load. Check your connection, or paste the text instead.";
@@ -115,8 +113,8 @@
     const result = await (await loadOCR()).recognize(canvas);
     return (result.data.words || []).map((w) => ({ text: w.text, confidence: w.confidence, ...w.bbox }));
   }
-  async function extractText(file, label) {
-    const url = URL.createObjectURL(file), img = await pixels(url, 16e6); URL.revokeObjectURL(url);
+  async function extractText(picture, label) {
+    const img = picture.img || await pixels(picture, 16e6);
     if (!img) throw new Error("This image could not be opened. Try a PNG or JPG screenshot.");
     onProgress = (p) => status(label + " " + Math.round(p * 100) + "%");
     screens = screens || new Worker("screenshot.js");
@@ -127,38 +125,98 @@
         if (m.type === "done") return resolve(m);
         if (m.type === "failed") return stop(new Error(m.error === NO_READER ? NO_READER : "This screenshot could not be read. Paste the text instead."));
         const reply = { type: "answer", id: m.id };
-        try { if (m.type === "page") reply.value = await recognise(m); else { const sprite = await pixels(m.sprite); reply.value = sprite && { sprite, own: ownEmoji(m.own) }; } }
+        try { reply.value = await recognise(m); }
         catch (e) { reply.error = e.message || "failed"; }
         if (screens) screens.postMessage(reply);
       };
       screens.postMessage({ type: "read", img }, [img.data.buffer]);
     }).finally(() => { onProgress = null; });
   }
-  async function readScreenshots(files) {
-    if (!files.length || state.busy) return;
-    const good = files.filter((f) => /^image\/(png|jpeg|webp)$/.test(f.type) && f.size <= 12 * 1024 * 1024);
-    if (!good.length) return status("Use PNG, JPG or WEBP images under 12 MB.", true);
-    good.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })); // phones name screenshots by time
-    state.busy = true; $("shotBtn").disabled = $("readBtn").disabled = true;
+  /* PDF.js opens PDFs, in this browser too. Pages are taken from the end, because the latest messages matter most. */
+  const PDF = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/", SCANS = 12, PICTURES = 20;
+  let pdfjs = null;
+  function loadPDF() {
+    pdfjs = pdfjs || import(PDF + "legacy/build/pdf.min.mjs").then((lib) => { lib.GlobalWorkerOptions.workerSrc = PDF + "legacy/build/pdf.worker.min.mjs"; return lib; }).catch((e) => { console.error(e); pdfjs = null; throw new Error("The PDF reader could not load. Check your connection, or paste the text instead."); });
+    return pdfjs;
+  }
+  async function readPDF(data) {
+    status("Loading the PDF reader. The first time takes a moment.");
+    const lib = await loadPDF(), task = lib.getDocument({ data, wasmUrl: PDF + "wasm/", isEvalSupported: false, enableXfa: false });
     try {
-      status("Loading the screenshot reader. The first time takes a moment.");
-      await loadOCR();
-      let text = chat.value === SAMPLE ? "" : chat.value.trim(), read = 0, blanks = 0, lost = 0; const unsure = new Set();
-      for (const [i, file] of good.entries()) {
-        const { text: found, doubtful, emoji, garbled } = await extractText(file, good.length > 1 ? "Reading screenshot " + (i + 1) + " of " + good.length + "…" : "Reading the screenshot…");
-        if (garbled) lost++; // nonsense in the box would be worse than nothing
-        else if (found) { text = text ? CuewiseEngine.joinScreens(text, found) : found; read++; blanks += emoji; doubtful.forEach((w) => unsure.add(w)); chat.value = text; }
+      const doc = await task.promise.catch((e) => { throw new Error(e && e.name === "PasswordException" ? "This PDF is locked with a password. Unlock it first, or paste the text." : "This PDF is damaged or incomplete."); });
+      const pages = [], scans = []; let size = 0, left = 0;
+      for (let n = doc.numPages; n > 0; n--) {
+        status("Reading page " + n + " of " + doc.numPages + "…");
+        const page = await doc.getPage(n), { items } = await page.getTextContent(), letters = items.reduce((t, i) => t + (i.str || "").trim().length, 0);
+        if (letters >= 20) { pages.unshift(items); size += letters; }
+        else if (scans.length >= SCANS) left++;
+        else { // no text on it: a scan, or screenshots put into a PDF
+          const flat = page.getViewport({ scale: 1 }), view = page.getViewport({ scale: Math.min(4, 1100 / flat.width, Math.sqrt(8e6 / (flat.width * flat.height))) }), [canvas, ctx] = canvasOf(Math.ceil(view.width), Math.ceil(view.height));
+          ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height); await page.render({ canvas, canvasContext: ctx, viewport: view }).promise;
+          const { data: dots, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height); if (dots.some((v, i) => i % 4 !== 3 && v < 160)) scans.unshift({ name: "page " + n, img: { data: dots, width, height } });
+        }
+        page.cleanup(); if (size > MAX * 1.3) { left += n - 1; break; }
       }
-      refreshSpeakers();
-      const skipped = files.length - good.length;
-      if (!read) status(lost ? "Most of this could not be read. The reader knows English letters only, and needs a sharp screenshot. Paste the text instead." : "No readable text found. Try a sharper screenshot, or paste the text.", true);
-      else {
-        const sides = CuewiseEngine.parse(chat.value).names.length > 0, words = [...unsure];
-        const check = (words.length ? " Hard to read: " + words.slice(0, 6).map((w) => "\u201c" + w + "\u201d").join(", ") + (words.length > 6 ? " and " + (words.length - 6) + " more." : ".") : "") + (blanks ? " Replace [emoji] with the emoji you see, or leave it." : "");
-        status("Read " + read + (read === 1 ? " screenshot" : " screenshots") + " on your device. Check the text" + (good.length > 1 ? " and its order" : "") + (sides ? "" : ", and start each line with You: or Them:") + "." + check + (skipped ? " Skipped " + skipped + " unsupported file" + (skipped > 1 ? "s." : ".") : "") + (lost ? " Left out " + lost + " that could not be read." : ""));
+      return { pages, scans, left };
+    } finally { task.destroy(); }
+  }
+
+  /* A zip or an archive can hold several chats. Which one is meant is the user's call. */
+  let picker = null;
+  function showPicker(next) {
+    picker = next; $("pickField").hidden = !next; if (!next) return;
+    const option = (value, text) => { const o = make("option", "", text); o.value = value; return o; };
+    $("pick").replaceChildren(...next.choices.map((c, i) => option(i, c.name)), ...(next.choices.length <= 20 ? [option("all", "All " + next.choices.length + ", one after the other")] : []));
+  }
+  $("pickBtn").addEventListener("click", () => {
+    if (!picker || state.busy) return; const { choices, before } = picker, value = $("pick").value;
+    readAll((value === "all" ? choices : [choices[+value]]).map((c) => ({ name: c.name, open: c.open })), before);
+  });
+
+  function readFiles(files) {
+    if (!files.length || state.busy) return; showPicker(null);
+    files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })); // phones name screenshots by time
+    return readAll(files.map((f) => ({ name: f.name || "file", shot: isPicture(f), open: async () => isPicture(f) ? { images: [f] } : CuewiseDocs.read(CuewiseDocs.of(f), { pdf: readPDF }) })), chat.value === SAMPLE ? "" : chat.value.trim());
+  }
+  async function readAll(tasks, before) {
+    state.busy = true; for (const id of ["shotBtn", "readBtn", "pickBtn"]) $(id).disabled = true;
+    const problems = [], unsure = new Set(), choices = [], opened = []; let text = before, shots = 0, blanks = 0, lost = 0, left = 0, cut = false, seen = 0, due = tasks.filter((t) => t.shot).length;
+    const add = (more) => { const end = CuewiseDocs.latest(more, MAX); cut = cut || end.kept < end.all; text = text ? CuewiseEngine.joinScreens(text, end.text) : end.text; };
+    try {
+      for (const task of tasks) {
+        try {
+          if (!task.shot) { status("Opening " + task.name + "…"); await painted(); }
+          const found = await task.open(); if (found.choices) { choices.push(...found.choices); continue; }
+          if (found.text) add(found.text); left += found.left || 0; if (found.pagesLeft) cut = true;
+          const all = found.images || [], images = all.slice(-PICTURES); left += all.length - images.length; if (!task.shot) due += images.length;
+          let read = 0;
+          for (const image of images) {
+            const picture = !image.img && !(image instanceof Blob) ? new Blob([await image.bytes()], { type: CuewiseDocs.PICTURE[CuewiseDocs.ext(image.name)] || "" }) : image;
+            if (!ocr) status("Loading the screenshot reader. The first time takes a moment.");
+            await loadOCR(); seen++;
+            const what = image.img ? "scanned page" : "screenshot", got = await extractText(picture, due > 1 ? "Reading " + what + " " + seen + " of " + due + "…" : "Reading the " + what + "…");
+            if (got.garbled) lost++; // nonsense in the box would be worse than nothing
+            else if (got.text) { add(got.text); read++; blanks += got.emoji; got.doubtful.forEach((w) => unsure.add(w)); }
+          }
+          if (task.shot) shots += read; else if (found.text || read) opened.push(task.name);
+          else if (!images.length) problems.push([task.name, "No text found in this file."]);
+        } catch (error) { console.error(error); problems.push([task.name, error.message || "This file could not be read."]); if (error.message === NO_READER) break; }
+        chat.value = CuewiseDocs.latest(text, MAX).text;
       }
-    } catch (error) { console.error(error); status(error.message || "The screenshot could not be read. Paste the text instead.", true); }
-    finally { state.busy = false; $("shotBtn").disabled = $("readBtn").disabled = false; }
+      const end = CuewiseDocs.latest(text, MAX); cut = cut || end.kept < end.all; chat.value = end.text; refreshSpeakers();
+      const total = shots + opened.length, trouble = problems.map(([name, message]) => (tasks.length > 1 ? name + ": " : "") + message).join(" ");
+      if (choices.length) showPicker({ choices, before: chat.value });
+      if (!total) {
+        if (choices.length) { status("Found " + choices.length + " chats. Choose one to read." + (trouble ? " " + trouble : "")); $("pick").focus(); }
+        else status(trouble || (lost ? "Most of this could not be read. The reader knows English letters only, and needs a sharp screenshot. Paste the text instead." : "No readable text found. Try a sharper screenshot, or paste the text."), true);
+        return;
+      }
+      const sides = CuewiseEngine.parse(chat.value).names.length > 0, words = [...unsure], what = !opened.length ? shots + (shots === 1 ? " screenshot" : " screenshots") : total === 1 ? opened[0] : total + " files";
+      status("Read " + what + " on your device." + (before ? " Added it to the text that was there." : "") + (cut ? " It is long, so only the latest part was kept." : "") + " Check the text" + (tasks.length > 1 ? " and its order" : "") + (sides ? "" : ", and start each line with You: or Them:") + "." +
+        (words.length ? " Hard to read: " + words.slice(0, 6).map((w) => "\u201c" + w + "\u201d").join(", ") + (words.length > 6 ? " and " + (words.length - 6) + " more." : ".") : "") + (blanks ? " Replace [emoji] with the emoji you see, or leave it." : "") +
+        (left ? " Left out " + left + (left === 1 ? " picture." : " pictures.") : "") + (lost ? " Left out " + lost + " that could not be read." : "") + (choices.length ? " Another file holds " + choices.length + " chats; choose one below to add it." : "") + (trouble ? " " + trouble : ""));
+    } catch (error) { console.error(error); status(error.message || "This file could not be read. Paste the text instead.", true); }
+    finally { state.busy = false; for (const id of ["shotBtn", "readBtn", "pickBtn"]) $(id).disabled = false; }
   }
 
   /* ---------- Reading ---------- */
@@ -178,7 +236,7 @@
     event.preventDefault();
     if (state.busy) return;
     const text = chat.value.trim();
-    if (!text) { status("Paste a chat or add a screenshot first.", true); chat.focus(); return; }
+    if (!text) { status("Paste a chat or add a file first.", true); chat.focus(); return; }
     if (text.length > MAX) { status("That is " + text.length.toLocaleString() + " characters. Keep it under " + MAX.toLocaleString() + "; the latest messages matter most.", true); chat.focus(); return; }
     clearTimeout(speakerTimer); refreshSpeakers();
     if (!$("selfField").hidden && !self()) { $("selfField").classList.add("ask"); $("selfField").scrollIntoView({ block: "center" }); document.querySelector("input[name=self]").focus(); notify("Choose which one is you first."); return; }
@@ -292,6 +350,11 @@
     const all = read.messages, shown = state.showAll || all.length <= LONG ? all : all.slice(-LONG);
     // Bubbles arrive in reading order; only the last ten are staggered, so a long chat is not a long wait.
     $("messages").replaceChildren(...shown.map((m, i) => { const li = row(m, alerts); li.style.setProperty("--i", Math.max(0, Math.min(i, i - shown.length + 10))); return li; }));
+    // Most used first; the ones that carry feeling before plain objects.
+    const icons = new Map(); for (const m of all) for (const e of m.icons || []) { const x = icons.get(e.key) || { ...e, n: 0 }; x.n++; icons.set(e.key, x); }
+    const list = [...icons.values()].sort((a, b) => !!b.use - !!a.use || b.n - a.n).slice(0, 12);
+    $("emojiBox").hidden = !list.length;
+    $("emojiList").replaceChildren(...list.map((e) => { const d = make("div"), t = make("dt"), g = make("span", "glyph", e.char); g.setAttribute("aria-hidden", "true"); t.append(g, make("span", "", e.name[0].toUpperCase() + e.name.slice(1))); d.append(t, make("dd", "", e.use || "Usually just the thing itself.")); return d; }));
     $("earlierBtn").hidden = shown.length === all.length; $("earlierBtn").textContent = "Show " + (all.length - shown.length) + " earlier messages";
     if (!keepReplies) renderReplies(data);
   }
@@ -365,7 +428,7 @@
   $("jumpBtn").addEventListener("click", () => { $("replies").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "start" }); $("repliesTitle").focus({ preventScroll: true }); });
   $("editBtn").addEventListener("click", () => history.back());
   $("newBtn").addEventListener("click", () => {
-    form.reset(); chat.value = ""; state.read = state.ai = null; status(""); refreshSpeakers(); showContext(); showConsent(); history.back();
+    form.reset(); chat.value = ""; state.read = state.ai = null; status(""); showPicker(null); refreshSpeakers(); showContext(); showConsent(); history.back();
   });
   showContext(); refreshSpeakers();
 })();

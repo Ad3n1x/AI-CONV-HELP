@@ -1,0 +1,7 @@
+# Kept in the repository, not served on the site
+.github
+research
+scripts
+test
+*.md
+.env.example

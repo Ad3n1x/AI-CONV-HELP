@@ -1,0 +1,6 @@
+# Search engines and AI assistants are welcome to read and cite these pages.
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://ai-conv-help.vercel.app/sitemap.xml

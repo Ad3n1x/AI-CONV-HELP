@@ -4,6 +4,8 @@
 
 - [x] Responsive conversation-coaching interface.
 - [x] Paste conversation text and upload PNG/JPG/WEBP screenshots.
+- [x] Open TXT, DOCX, PDF, ZIP and other files, and chat exports, in the browser.
+- [ ] Try real chat exports from each app (layouts so far follow published descriptions).
 - [x] Browser-side screenshot OCR with Tesseract.js, on pictures cleaned by `screenshot.js`.
 - [x] On-device emotion reading with quoted evidence, available without an API key.
 - [x] Speaker separation, negation, sarcasm and unclear-reply handling.
@@ -39,7 +41,7 @@
 - Text alone cannot reliably reveal hidden feelings, attraction, honesty, personality or intent.
 - On-device reading is right about 8 times in 10 for "strong" labels and half the time for "possible" ones on Reddit text, and less often on dialogue (see README).
 - It may miss sarcasm, slang, cultural context, other languages and indirect safety wording.
-- Screenshot reading knows English letters only and is weaker on busy wallpapers, memes and tiny or heavily compressed pictures (see README). Many emoji are left as `[emoji]`.
+- Screenshot reading knows English letters only and is weaker on busy wallpapers, memes and tiny or heavily compressed pictures (see README). Some emoji are left as `[emoji]`, and a few are misnamed.
 - AI output may be wrong and must remain editable and reviewable.
 - The application does not store conversation content in its own database, but remote AI mode sends the submitted excerpt/context to the configured provider.
 - Per-instance in-memory throttling is not sufficient abuse prevention for a high-traffic service.

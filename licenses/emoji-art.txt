@@ -1,0 +1,23 @@
+emoji-net.bin holds the numbers of a small network that names emoji. It was
+trained on drawings from the sets below, which were redrawn at many sizes, bent,
+shaded and re-tinted for training. The file contains no pictures.
+
+Noto Emoji, current and v1      Google Inc           Apache 2.0 (apache-2.0.txt)
+Firefox OS Emoji (FxEmoji)      Mozilla              Apache 2.0 (apache-2.0.txt)
+Fluent Emoji, color, flat, 3D   Microsoft            MIT (fluent-emoji.txt)
+Twemoji                         Twitter, Inc. and other contributors, CC BY 4.0
+EmojiTwo (Emoji One)            Emoji One and EmojiTwo contributors,  CC BY 4.0
+Streamline Emojis               Streamline           CC BY 4.0
+
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+https://github.com/googlefonts/noto-emoji
+https://github.com/mozilla/fxemoji
+https://github.com/microsoft/fluentui-emoji
+https://github.com/jdecked/twemoji
+https://github.com/EmojiTwo/emojitwo
+https://github.com/webalys-hq/streamline-vectors
+
+emoji.js takes emoji names from unicode-emoji-json, MIT (unicode-emoji-json.txt).
+
+Apple and Facebook emoji were used only to test the network. They were not used
+to train it and are not included.

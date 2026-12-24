@@ -6,6 +6,7 @@ The maintained product vision is in [`PRODUCT_VISION.md`](PRODUCT_VISION.md). Cu
 
 ## Features
 - Paste a chat, or add one or more PNG, JPG or WEBP screenshots. `screenshot.js` finds the bubbles, works out who said what, drops times, ticks, quotes, keyboards and buttons, and cleans the letters before Tesseract.js reads them. All of it runs in the browser. Overlapping screenshots are joined.
+- Add a file: TXT, MD, CSV, HTML, JSON, RTF, DOCX, ODT, XLSX, PDF or ZIP. `documents.js` opens it in the browser. It understands chat exports from WhatsApp, Instagram, Messenger, Telegram and Discord, and drops the lines the app wrote itself. Scanned PDFs, and Word files or zips of screenshots, go through the screenshot reader. When a zip holds several chats, the user picks one. Long chats keep their latest 20,000 characters.
 - See the chat itself marked up: solid ink for stated and strong wording, a dashed line for possible readings.
 - Choose relationship context, communication goal, and reply style.
 - See the emotion in each message, by speaker, with the exact words that show it and how sure the reading is (stated, strong or possible).
@@ -71,37 +72,47 @@ AI mode is off until the user turns it on. The note beside the switch names the 
 The endpoint validates input, caps text at 20,000 characters, times out requests, validates output shape, and applies best-effort in-memory throttling. Serverless in-memory throttling is not complete abuse prevention; add stronger platform-level rate limits before promoting this as a high-traffic public service.
 
 ## Run locally
-Serve the folder with a static development server. Without the `/api` routes the AI switch is off and the on-device reading still works. Screenshot OCR downloads Tesseract.js from a CDN on first use.
+Serve the folder with a static development server. Without the `/api` routes the AI switch is off and the on-device reading still works. Screenshot OCR downloads Tesseract.js, and PDFs download PDF.js (Mozilla, Apache 2.0), from a CDN on first use.
 
 ## Verification status
 
-`npm run check` verifies syntax. `npm test` covers the engine, the coach, the privacy step and the API with simulated providers: failover, timeout, truncated, blocked and malformed output, and invented quotes. It also covers the screenshot reader on drawn chats. The web flow was checked in headless Chromium at 320, 375 and 1280 px, in light and dark mode and by keyboard, with generated images and a simulated provider. No real phone or screen reader has been used. A real provider request has not been verified. A configured provider, successful build or deployment does not prove a real production AI request has succeeded. Keep production request verification, platform-level abuse protection, spend limits, mobile/accessibility review and opt-in usefulness testing open until evidence is recorded. The per-instance in-memory throttle is best-effort and is not a durable distributed rate limiter.
+`npm run check` verifies syntax. `npm test` covers the engine, the coach, the privacy step and the API with simulated providers: failover, timeout, truncated, blocked and malformed output, and invented quotes. It also covers the screenshot reader on drawn chats and the file reader on made-up files of each main type. Export layouts follow published descriptions; no real person's export has been tried. The web flow was checked in headless Chromium at 320, 375 and 1280 px, in light and dark mode and by keyboard, with generated images and a simulated provider. No real phone or screen reader has been used. A real provider request has not been verified. A configured provider, successful build or deployment does not prove a real production AI request has succeeded. Keep production request verification, platform-level abuse protection, spend limits, mobile/accessibility review and opt-in usefulness testing open until evidence is recorded. The per-instance in-memory throttle is best-effort and is not a durable distributed rate limiter.
 
 ### Screenshot reading
 
 Scores from the real page in headless Chromium. "Letter-perfect" ignores emoji; "right speaker" counts missed messages as wrong.
 
-| Screenshots | Messages | Letter-perfect | Right speaker | Extra lines |
-|---|---|---|---|---|
-| 28 drawn copies of app layouts | 193 | 193 (100%) | 193 (100%) | 0 |
-| 9 real chats | 68 | 66 (97%) | 68 (100%) | 2 |
-| Real chats, set 2 (15) | 107 | 96 (90%) | 105 (98%) | 3 |
-| Real chats, set 3 (8, heavy wallpapers and memes) | 63 | 46 (73%) | 55 (87%) | 2 |
-| Real chats, set 4 (8) | 47 | 44 (94%) | 46 (98%) | 2 |
+| Screenshots | Messages | Letter-perfect | Right speaker | Extra lines | Emoji named right | Named wrong |
+|---|---|---|---|---|---|---|
+| 28 drawn copies of app layouts | 193 | 193 (100%) | 193 (100%) | 0 | 105 of 105 | 0 |
+| 9 real chats | 68 | 66 (97%) | 68 (100%) | 1 | 44 of 44 | 0 |
+| Real chats, set 2 (15) | 107 | 95 (89%) | 104 (97%) | 2 | 14 of 20 | 2 |
+| Real chats, set 3 (8, heavy wallpapers and memes) | 63 | 44 (70%) | 53 (84%) | 2 | 33 of 43 | 0 |
+| Real chats, set 4 (8) | 47 | 45 (96%) | 47 (100%) | 1 | 13 of 14 | 1 |
+| Real chats, set 5 (4, emoji-heavy) | 39 | 24 (62%) | 38 (97%) | 0 | 85 of 89 | 2 |
+| Real chats, set 6 (8) | 72 | 62 (86%) | 65 (90%) | 1 | 82 of 90 | 1 |
+| Real chats, set 7 (6) | 49 | 40 (82%) | 49 (100%) | 0 | 24 of 26 | 0 |
 
-Every set above was used to improve the reader, so these scores are optimistic. The fair figures are the first runs, before any tuning on that set: 75% letter-perfect on 107 messages, 67% on 63 messages (mostly heavy wallpapers and memes) and 91% on 47 messages (ordinary chats, plus 26 unwanted lines, mostly keyboard keys, since fixed). The test pictures are third-party images and are not in this repository.
+Every set above was used to improve the reader, so these scores are optimistic. The fair figures are first runs, before any tuning on that set. The latest (set 7, 49 messages) found every message with the right speaker, read 41 letter-perfect, named 21 of 26 emoji and named none wrongly. The one before it (set 6, an earlier version) found 56 of 72 messages and named 50 of 90 emoji, none wrongly. The test pictures are third-party images and are not in this repository.
 
-Known limits: English letters only (other scripts are refused with a message), busy wallpapers, tiny or heavily compressed pictures, and emoji, of which many are left as `[emoji]` for the user to fill in. Always check the text before relying on it.
+The emoji network was also tested on emoji art it was never trained on: it named 92% of 4,000 pictures of popular Apple emoji and 82% of Facebook's. An emoji without a clear winner is left as `[emoji]`.
+
+Known limits: English letters only (other scripts are refused with a message); busy wallpapers and tiny or heavily compressed pictures lose words; look-alike emoji such as 😌 and 😔, or very small ones, may be left as `[emoji]` or misnamed. Always check the text before relying on it.
 
 ## Credits
 
-Emoji pictures in `emoji-sprites.webp`: Noto Emoji (Google, Apache 2.0); Twemoji (Twitter, Inc. and other contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)); Fluent Emoji (Copyright (c) Microsoft Corporation, MIT, notice in `licenses/fluent-emoji.txt`). They were resized and packed into one picture.
+`emoji-net.bin` holds the numbers of a small network that names emoji. It was trained on openly licensed emoji drawings (Noto Emoji, FxEmoji, Fluent Emoji, Twemoji, EmojiTwo, Streamline Emojis); the file contains no pictures. Sources and licences are in `licenses/emoji-art.txt`. Apple and Facebook emoji were used only to test it. Emoji names come from unicode-emoji-json (MIT).
 
 ## Project files
 - `index.html` — interface and consent notice
 - `styles.css` — responsive design
 - `screenshot.js` — finds bubbles, speakers and emoji in a chat screenshot (runs as a web worker)
-- `emoji-sprites.webp` — small emoji pictures used to recognise emoji in screenshots
+- `documents.js` — turns documents, chat exports and zips into chat text, in the browser
+- `emoji-net.bin` — small network that names the emoji in a screenshot (runs in the browser)
+- `emoji.js` — every standard emoji with its name, and a meaning for those that carry feeling (generated, do not edit)
+- `emoji-meanings.html`, `how-it-works.html`, `sitemap.xml`, `llms.txt` and the head of `index.html` — written by `node scripts/build-pages.js`; `npm test` fails when they are out of date
+- `lookup.js` — search box on the emoji page
+- `robots.txt`, `site.webmanifest`, `share.png`, icons — for search engines, link previews and phones
 - `app.js` — interface logic, screenshot flow, optional API request, and reply editing
 - `emotion-engine.js` — speakers, emotions, limits and safety wording
 - `emotion-model.js` — trained model (generated, do not edit)
