@@ -12,7 +12,7 @@ const n = (x) => x.toLocaleString("en-US"), cap = (s) => s[0].toUpperCase() + s.
 
 const MAKER = { "@type": "Person", "@id": SITE + "/#maker", name: "AD3N1X", url: "https://github.com/Ad3n1x" };
 const PAGES = {
-  home: { url: SITE + "/", title: "Cuewise: what did they mean? Free chat emotion reader", description: "Paste a chat or add a screenshot. Cuewise marks the words and emoji that carry emotion, says how sure it is, and helps you reply. Free, no account." },
+  home: { url: SITE + "/", title: "Cuewise: what did they mean? Free chat emotion reader", description: "Paste a chat or add a screenshot or file. Cuewise marks the words and emoji that carry emotion, says how sure it is, and helps you reply. Free, no account." },
   emoji: { url: SITE + "/emoji-meanings", title: "Emoji meanings in texts, checked against real comments", description: `What 😭, 🙃, 🙄, 💀 and 👍 mean in a chat, with how people rated ${n(tones.withEmojiOrTypedFace)} real comments that used emoji. Look up any emoji.` },
   how: { url: SITE + "/how-it-works", title: "How Cuewise reads emotion in text, and how accurate it is", description: "What Cuewise looks for in a chat, what stated, strong and possible mean, test results including the misses, and where your text goes." }
 };
@@ -213,7 +213,7 @@ ${top}
 
     <section class="prose">
       <h2>Where your text goes</h2>
-      <p>Nowhere, unless you ask. The reading and the screenshot reader run in your browser. The optional AI reading is off by default; if you turn it on, the chat is sent to the AI service named beside the switch, with speaker names, phone numbers, emails and links hidden first. Cuewise saves nothing you paste.</p>
+      <p>Nowhere, unless you ask. The reading, the screenshot reader and the file reader run in your browser. The optional AI reading is off by default; if you turn it on, the chat is sent to the AI service named beside the switch, with speaker names, phone numbers, emails and links hidden first. Cuewise saves nothing you paste.</p>
     </section>
 
     <section class="prose">
@@ -234,7 +234,7 @@ function home(html) {
   const p = PAGES.home, faq = [...html.matchAll(/<div class="qa">\s*<h3>([\s\S]*?)<\/h3>\s*<p>([\s\S]*?)<\/p>/g)].map(([, q, a]) => ({ "@type": "Question", name: bare(q), acceptedAnswer: { "@type": "Answer", text: bare(a) } }));
   const graph = [
     { "@type": "WebSite", "@id": SITE + "/#site", url: SITE + "/", name: "Cuewise", description: p.description, inLanguage: "en", publisher: MAKER },
-    { "@type": "WebApplication", "@id": SITE + "/#app", name: "Cuewise", url: SITE + "/", description: p.description, applicationCategory: "CommunicationApplication", operatingSystem: "Any", browserRequirements: "Requires JavaScript", isAccessibleForFree: true, offers: { "@type": "Offer", price: 0, priceCurrency: "USD" }, image: SITE + "/share.png", inLanguage: "en", creator: MAKER, sameAs: [SOURCE], featureList: ["Marks the words and emoji that carry emotion", "Says how sure each reading is", "Reads chat screenshots in the browser", "Drafts three editable replies"] },
+    { "@type": "WebApplication", "@id": SITE + "/#app", name: "Cuewise", url: SITE + "/", description: p.description, applicationCategory: "CommunicationApplication", operatingSystem: "Any", browserRequirements: "Requires JavaScript", isAccessibleForFree: true, offers: { "@type": "Offer", price: 0, priceCurrency: "USD" }, image: SITE + "/share.png", inLanguage: "en", creator: MAKER, sameAs: [SOURCE], featureList: ["Marks the words and emoji that carry emotion", "Says how sure each reading is", "Reads chat screenshots in the browser", "Opens WhatsApp exports and Word, PDF, text and zip files", "Drafts three editable replies"] },
     { "@type": "FAQPage", "@id": SITE + "/#faq", isPartOf: { "@id": SITE + "/#site" }, mainEntity: faq }
   ];
   const a = "  <!-- head: written by scripts/build-pages.js -->", b = "  <!-- /head -->", i = html.indexOf(a), j = html.indexOf(b);
@@ -251,7 +251,7 @@ const llms = () => `# Cuewise
 
 > ${PAGES.home.description}
 
-Cuewise is a free web app by AD3N1X. It reads a pasted chat or a chat screenshot, quotes the exact words and emoji that carry emotion, labels each one stated, strong or possible, and offers three replies to edit. The reading runs in the browser. An AI reading is optional and off by default.
+Cuewise is a free web app by AD3N1X. It reads a pasted chat, a chat screenshot, a chat export (WhatsApp, Instagram, Messenger, Telegram, Discord) or a DOCX, PDF, TXT or ZIP file, quotes the exact words and emoji that carry emotion, labels each one stated, strong or possible, and offers three replies to edit. The reading runs in the browser. An AI reading is optional and off by default.
 
 It does not claim to know what someone feels. In tests, "strong" readings matched human raters 82% of the time and "possible" readings 52%. It reads English, with some Nigerian Pidgin.
 

@@ -7,7 +7,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "check": "node --check api/analyze.js && node --check api/status.js && node --check app.js && node --check coach.js && node --check emoji.js && node --check emotion-engine.js && node --check lookup.js && node --check privacy.js && node --check screenshot.js && node --check scripts/build-pages.js",
+    "check": "node --check api/analyze.js && node --check api/status.js && node --check app.js && node --check coach.js && node --check documents.js && node --check emoji.js && node --check emotion-engine.js && node --check lookup.js && node --check privacy.js && node --check screenshot.js && node --check scripts/build-pages.js",
     "test": "node --test test/*.test.js"
   }
 }

@@ -1,8 +1,8 @@
 # Cuewise
 
-> Paste a chat or add a screenshot. Cuewise marks the words and emoji that carry emotion, says how sure it is, and helps you reply. Free, no account.
+> Paste a chat or add a screenshot or file. Cuewise marks the words and emoji that carry emotion, says how sure it is, and helps you reply. Free, no account.
 
-Cuewise is a free web app by AD3N1X. It reads a pasted chat or a chat screenshot, quotes the exact words and emoji that carry emotion, labels each one stated, strong or possible, and offers three replies to edit. The reading runs in the browser. An AI reading is optional and off by default.
+Cuewise is a free web app by AD3N1X. It reads a pasted chat, a chat screenshot, a chat export (WhatsApp, Instagram, Messenger, Telegram, Discord) or a DOCX, PDF, TXT or ZIP file, quotes the exact words and emoji that carry emotion, labels each one stated, strong or possible, and offers three replies to edit. The reading runs in the browser. An AI reading is optional and off by default.
 
 It does not claim to know what someone feels. In tests, "strong" readings matched human raters 82% of the time and "possible" readings 52%. It reads English, with some Nigerian Pidgin.
 

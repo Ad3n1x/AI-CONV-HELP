@@ -4,6 +4,8 @@
 
 - [x] Responsive conversation-coaching interface.
 - [x] Paste conversation text and upload PNG/JPG/WEBP screenshots.
+- [x] Open TXT, DOCX, PDF, ZIP and other files, and chat exports, in the browser.
+- [ ] Try real chat exports from each app (layouts so far follow published descriptions).
 - [x] Browser-side screenshot OCR with Tesseract.js, on pictures cleaned by `screenshot.js`.
 - [x] On-device emotion reading with quoted evidence, available without an API key.
 - [x] Speaker separation, negation, sarcasm and unclear-reply handling.

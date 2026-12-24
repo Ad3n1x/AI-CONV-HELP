@@ -75,6 +75,9 @@ textarea{resize:vertical;line-height:1.5}
 ::placeholder{color:var(--muted);opacity:1}
 .composer.drop{outline:3px dashed var(--accent);outline-offset:4px}
 .tools{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.25rem}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.4rem .5rem;margin-top:.25rem}
+.pick label{grid-column:1/-1}
+.pick[hidden]{display:none}
 .status{font-size:.9375rem;font-weight:600;color:var(--accent)}
 .status.bad{color:var(--neg-line)}
 .chips legend{margin-bottom:.6rem}

@@ -6,6 +6,7 @@ The maintained product vision is in [`PRODUCT_VISION.md`](PRODUCT_VISION.md). Cu
 
 ## Features
 - Paste a chat, or add one or more PNG, JPG or WEBP screenshots. `screenshot.js` finds the bubbles, works out who said what, drops times, ticks, quotes, keyboards and buttons, and cleans the letters before Tesseract.js reads them. All of it runs in the browser. Overlapping screenshots are joined.
+- Add a file: TXT, MD, CSV, HTML, JSON, RTF, DOCX, ODT, XLSX, PDF or ZIP. `documents.js` opens it in the browser. It understands chat exports from WhatsApp, Instagram, Messenger, Telegram and Discord, and drops the lines the app wrote itself. Scanned PDFs, and Word files or zips of screenshots, go through the screenshot reader. When a zip holds several chats, the user picks one. Long chats keep their latest 20,000 characters.
 - See the chat itself marked up: solid ink for stated and strong wording, a dashed line for possible readings.
 - Choose relationship context, communication goal, and reply style.
 - See the emotion in each message, by speaker, with the exact words that show it and how sure the reading is (stated, strong or possible).
@@ -71,11 +72,11 @@ AI mode is off until the user turns it on. The note beside the switch names the 
 The endpoint validates input, caps text at 20,000 characters, times out requests, validates output shape, and applies best-effort in-memory throttling. Serverless in-memory throttling is not complete abuse prevention; add stronger platform-level rate limits before promoting this as a high-traffic public service.
 
 ## Run locally
-Serve the folder with a static development server. Without the `/api` routes the AI switch is off and the on-device reading still works. Screenshot OCR downloads Tesseract.js from a CDN on first use.
+Serve the folder with a static development server. Without the `/api` routes the AI switch is off and the on-device reading still works. Screenshot OCR downloads Tesseract.js, and PDFs download PDF.js (Mozilla, Apache 2.0), from a CDN on first use.
 
 ## Verification status
 
-`npm run check` verifies syntax. `npm test` covers the engine, the coach, the privacy step and the API with simulated providers: failover, timeout, truncated, blocked and malformed output, and invented quotes. It also covers the screenshot reader on drawn chats. The web flow was checked in headless Chromium at 320, 375 and 1280 px, in light and dark mode and by keyboard, with generated images and a simulated provider. No real phone or screen reader has been used. A real provider request has not been verified. A configured provider, successful build or deployment does not prove a real production AI request has succeeded. Keep production request verification, platform-level abuse protection, spend limits, mobile/accessibility review and opt-in usefulness testing open until evidence is recorded. The per-instance in-memory throttle is best-effort and is not a durable distributed rate limiter.
+`npm run check` verifies syntax. `npm test` covers the engine, the coach, the privacy step and the API with simulated providers: failover, timeout, truncated, blocked and malformed output, and invented quotes. It also covers the screenshot reader on drawn chats and the file reader on made-up files of each main type. Export layouts follow published descriptions; no real person's export has been tried. The web flow was checked in headless Chromium at 320, 375 and 1280 px, in light and dark mode and by keyboard, with generated images and a simulated provider. No real phone or screen reader has been used. A real provider request has not been verified. A configured provider, successful build or deployment does not prove a real production AI request has succeeded. Keep production request verification, platform-level abuse protection, spend limits, mobile/accessibility review and opt-in usefulness testing open until evidence is recorded. The per-instance in-memory throttle is best-effort and is not a durable distributed rate limiter.
 
 ### Screenshot reading
 
@@ -106,6 +107,7 @@ Known limits: English letters only (other scripts are refused with a message); b
 - `index.html` — interface and consent notice
 - `styles.css` — responsive design
 - `screenshot.js` — finds bubbles, speakers and emoji in a chat screenshot (runs as a web worker)
+- `documents.js` — turns documents, chat exports and zips into chat text, in the browser
 - `emoji-net.bin` — small network that names the emoji in a screenshot (runs in the browser)
 - `emoji.js` — every standard emoji with its name, and a meaning for those that carry feeling (generated, do not edit)
 - `emoji-meanings.html`, `how-it-works.html`, `sitemap.xml`, `llms.txt` and the head of `index.html` — written by `node scripts/build-pages.js`; `npm test` fails when they are out of date
