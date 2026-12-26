@@ -103,3 +103,26 @@ test("a long chat keeps its latest whole messages", async () => {
 test("the document reader has no way to send a file anywhere", () => {
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "../documents.js"), "utf8"), /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|import\(|innerHTML/);
 });
+
+test("pasted chat text is cleaned the same way as an upload, so senders are found", () => {
+  const pasted = "[21:07, 14/03/2026] Ada: hi\n[21:08, 14/03/2026] Tunde: hey there";
+  const got = D.parts.exported(pasted);
+  assert.equal(got.chat, true); assert.equal(got.text, "Ada: hi\nTunde: hey there");
+  assert.deepEqual(E.parse(got.text).names, ["Ada", "Tunde"]);
+  assert.equal(D.parts.exported("just a normal sentence I pasted"), null);
+});
+
+test("pasted chats with time-only, dash or time-first stamps still show both senders", () => {
+  for (const s of ["[21:07] Ada: hi\n[21:08] Tunde: hey", "21:07 - Ada: hi\n21:08 - Tunde: hey", "[21:07, 14/03/2026] Ada: hi\n[21:08, 14/03/2026] Tunde: hey", "[9:08:10 PM] Ada: hi\n[9:09 PM] Tunde: hey"]) {
+    assert.deepEqual(E.parse(s).names, ["Ada", "Tunde"], s);
+  }
+  assert.deepEqual(E.parse("I'll be there at 3:15 I promise").messages.map((m) => m.text), ["I'll be there at 3:15 I promise"]);
+});
+
+test("pasted chats with each name on its own line above the time", () => {
+  const s = "Ada\n21:07\nI miss you\nand more\nTunde\n9:08 PM\nI am hurt\nAda\n21:09\nok";
+  const { messages, names } = E.parse(s);
+  assert.deepEqual(names, ["Ada", "Tunde"]);
+  assert.deepEqual(messages.map((m) => [m.speaker, m.text]), [["Ada", "I miss you\nand more"], ["Tunde", "I am hurt"], ["Ada", "ok"]]);
+  assert.deepEqual(E.parse("Please call\n10:30\nthanks").names, []);
+});

@@ -73,7 +73,18 @@
   $("shotBtn").addEventListener("click", () => $("shotInput").click());
   $("shotInput").addEventListener("change", (e) => { readFiles([...e.target.files]); e.target.value = ""; });
   // Word and Excel put a picture of the copied text beside the text itself. The text is what was meant.
-  chat.addEventListener("paste", (e) => { const d = e.clipboardData, files = [...(d && d.files || [])]; if (files.length && !(d.getData("text/plain").trim() && files.every((f) => f.type.startsWith("image/")))) { e.preventDefault(); readFiles(files); } });
+  chat.addEventListener("paste", (e) => {
+    const d = e.clipboardData, files = [...(d && d.files || [])];
+    if (files.length && !(d.getData("text/plain").trim() && files.every((f) => f.type.startsWith("image/")))) { e.preventDefault(); readFiles(files); return; }
+    // Pasted chat text (WhatsApp, Android, Instagram copies, etc.) gets the same cleaning as an uploaded file:
+    // timestamps and export headers go, and "Name: words" lines are left for the sender/receiver detection.
+    const raw = d ? d.getData("text/plain") : "", got = raw && CuewiseDocs.parts.exported(raw);
+    if (got && got.chat && got.text) {
+      e.preventDefault();
+      chat.setRangeText(got.text, chat.selectionStart, chat.selectionEnd, "end");
+      chat.dispatchEvent(new Event("input"));
+    }
+  });
   const form = $("form");
   form.addEventListener("dragover", (e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); form.classList.add("drop"); } });
   form.addEventListener("dragleave", (e) => { if (!form.contains(e.relatedTarget)) form.classList.remove("drop"); });
