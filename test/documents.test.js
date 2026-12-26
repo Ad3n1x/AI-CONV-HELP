@@ -111,3 +111,10 @@ test("pasted chat text is cleaned the same way as an upload, so senders are foun
   assert.deepEqual(E.parse(got.text).names, ["Ada", "Tunde"]);
   assert.equal(D.parts.exported("just a normal sentence I pasted"), null);
 });
+
+test("pasted chats with time-only, dash or time-first stamps still show both senders", () => {
+  for (const s of ["[21:07] Ada: hi\n[21:08] Tunde: hey", "21:07 - Ada: hi\n21:08 - Tunde: hey", "[21:07, 14/03/2026] Ada: hi\n[21:08, 14/03/2026] Tunde: hey", "[9:08:10 PM] Ada: hi\n[9:09 PM] Tunde: hey"]) {
+    assert.deepEqual(E.parse(s).names, ["Ada", "Tunde"], s);
+  }
+  assert.deepEqual(E.parse("I'll be there at 3:15 I promise").messages.map((m) => m.text), ["I'll be there at 3:15 I promise"]);
+});
