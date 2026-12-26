@@ -118,3 +118,11 @@ test("pasted chats with time-only, dash or time-first stamps still show both sen
   }
   assert.deepEqual(E.parse("I'll be there at 3:15 I promise").messages.map((m) => m.text), ["I'll be there at 3:15 I promise"]);
 });
+
+test("pasted chats with each name on its own line above the time", () => {
+  const s = "Ada\n21:07\nI miss you\nand more\nTunde\n9:08 PM\nI am hurt\nAda\n21:09\nok";
+  const { messages, names } = E.parse(s);
+  assert.deepEqual(names, ["Ada", "Tunde"]);
+  assert.deepEqual(messages.map((m) => [m.speaker, m.text]), [["Ada", "I miss you\nand more"], ["Tunde", "I am hurt"], ["Ada", "ok"]]);
+  assert.deepEqual(E.parse("Please call\n10:30\nthanks").names, []);
+});

@@ -512,8 +512,24 @@
   const NOT_NAMES = /^(?:note|ps|p\.s|edit|update|re|fwd|subject|date|time|warning|tip|example|question|answer|https?|link|reminder|plan|address|location|price|total)$/i;
   const NOISE = /^(?:\d{1,2}:\d{2}\s*(?:[ap]m)?|today|yesterday|delivered|read|seen|typing\.*|online|<media omitted>|messages? (?:to this chat|and calls).*)$/i;
 
+  /* Some copies put each sender on a line of their own, with the time under the name:
+   * "Ada" / "21:07" / "I miss you". Two or more of those headers make it a chat; then each becomes "Ada: I miss you". */
+  const TIME_LINE = /^(?:\d{1,4}[\/.\-]\d{1,2}[\/.\-]\d{1,4},?\s+)?(?:[a-z]{3,9}\.?\s+\d{1,2},?\s+)?\d{1,2}[:.]\d{2}(?::\d{2})?\s*(?:[ap]\.?\s?m\.?)?$/i;
+  const NAME_LINE = /^[\p{L}\p{Extended_Pictographic}][\p{L}\p{N} ._'()+\-\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\u200d\ufe0f~]{0,30}$/u;
+  function unstack(lines) {
+    const header = (i) => i + 1 < lines.length && NAME_LINE.test(lines[i]) && lines[i].split(/\s+/).length <= 4 && !NOT_NAMES.test(lines[i]) && TIME_LINE.test(lines[i + 1]);
+    let heads = 0; for (let i = 0; i < lines.length; i++) if (header(i)) { heads++; i++; }
+    if (heads < 2) return lines;
+    const out = []; let who = null, first = false;
+    for (let i = 0; i < lines.length; i++) {
+      if (header(i)) { who = lines[i]; first = true; i++; continue; }
+      out.push(first && who ? `${who}: ${lines[i]}` : lines[i]); first = false;
+    }
+    return out;
+  }
+
   function parse(text) {
-    const lines = text.replace(/\r/g, "").split("\n").map((l) => l.trim()).filter((l) => l && !NOISE.test(l));
+    const lines = unstack(text.replace(/\r/g, "").split("\n").map((l) => l.trim()).filter((l) => l)).filter((l) => !NOISE.test(l));
     const count = new Map();
     const read = lines.map((line) => {
       const stamped = STAMP.test(line), rest = line.replace(STAMP, ""), m = rest.match(SPEAKER);
