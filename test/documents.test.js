@@ -103,3 +103,11 @@ test("a long chat keeps its latest whole messages", async () => {
 test("the document reader has no way to send a file anywhere", () => {
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "../documents.js"), "utf8"), /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|import\(|innerHTML/);
 });
+
+test("pasted chat text is cleaned the same way as an upload, so senders are found", () => {
+  const pasted = "[21:07, 14/03/2026] Ada: hi\n[21:08, 14/03/2026] Tunde: hey there";
+  const got = D.parts.exported(pasted);
+  assert.equal(got.chat, true); assert.equal(got.text, "Ada: hi\nTunde: hey there");
+  assert.deepEqual(E.parse(got.text).names, ["Ada", "Tunde"]);
+  assert.equal(D.parts.exported("just a normal sentence I pasted"), null);
+});
